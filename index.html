@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Timber Isle</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font:13px system-ui,sans-serif;color:#fff;background:#8fd0f5}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+#cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 3px #000;pointer-events:none}
+#bar{position:fixed;left:0;right:0;bottom:0;background:#0007;padding:4px}
+.row{display:flex;gap:4px;overflow-x:auto;touch-action:pan-x;padding:2px;justify-content:safe center}
+button{font:bold 12px system-ui;color:#fff;background:#0008;border:2px solid #fff4;border-radius:6px;padding:7px 9px;white-space:nowrap;cursor:pointer;flex:none}
+button.on{border-color:#ffd54a;background:#7a5a12}
+#top{position:fixed;left:6px;top:6px;right:6px;display:flex;gap:4px;flex-wrap:wrap}
+.t{position:fixed;display:none;width:60px;height:60px;border-radius:50%;padding:0;touch-action:none}
+body.touch .t{display:block}
+#place{right:14px;bottom:110px;width:72px;height:72px}#break{right:96px;bottom:105px}#jump{right:20px;bottom:192px}#down{right:90px;bottom:180px}
+#stick{position:fixed;left:24px;bottom:110px;width:90px;height:90px;border:2px solid #fff8;border-radius:50%;display:none;pointer-events:none}
+body.touch #stick{display:block}
+#help{position:fixed;inset:0;background:#000b;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px;z-index:5}
+h1{margin:0;font-size:36px;color:#ffd54a;letter-spacing:4px}
+#go{font-size:16px;padding:12px 30px;background:#7a5a12}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas><div id="cross"></div><div id="stick"></div>
+<div id="top"><button id="fly">Fly: off (F)</button><button id="rot">Rotate (R)</button><button id="clear">Clear builds</button><button id="q">Help</button></div>
+<button class="t" id="place">PLACE</button><button class="t" id="break">BREAK</button><button class="t" id="jump">UP</button><button class="t" id="down">DOWN</button>
+<div id="bar"><div class="row" id="shapes"></div><div class="row" id="mats"></div></div>
+<div id="help">
+<h1>TIMBER ISLE</h1><p>Build any home you can draw in your head.</p>
+<p><b>Laptop:</b> WASD move · drag (or captured mouse) to look · left-click place · right-click break<br>
+R rotate · F fly · Space jump/up · Shift down · 1-0 shape · Q material · Esc free cursor</p>
+<p><b>Phone:</b> left side move · right side look · PLACE and BREAK buttons</p>
+<p>Place onto a door to open it. Your builds save in this browser.</p>
+<button id="go">START BUILDING</button>
+</div>
+<script>
+"use strict";
+const $=id=>document.getElementById(id),cv=$('c');
+const gl=cv.getContext('webgl',{antialias:false,powerPreference:'low-power'});
+if(!gl){$('help').innerHTML='<p>This browser has WebGL turned off, so the game cannot draw. Try Chrome or Firefox with hardware acceleration on.</p>';throw new Error('no webgl')}
+
+/* ---------- materials: one small texture atlas drawn in code ---------- */
+const MATS=['Oak wood','Birch wood','Dark wood','Stone','Brick','Glass','Roof tile'];
+/* extra atlas tiles used by the map */
+const GRASS=7,DIRT=8,SAND=9,LEAF=10,PATH=11,TRUNK=2;
+const atlas=document.createElement('canvas');atlas.width=atlas.height=256;
+(function(){const c=atlas.getContext('2d');
+  const base=['#b98a4e','#e0cc98','#6e4a2c','#9a9a96','#b0553c','#bfe8f5','#b83f3f','#62b83c','#8d6340','#e8d59a','#3f9a3a','#c2a878'];
+  base.forEach((col,i)=>{const ox=(i%4)*64,oy=(i>>2)*64,r=(x,y,w,h,f)=>{c.fillStyle=f;c.fillRect(ox+x,oy+y,w,h)};
+    r(0,0,64,64,col);
+    for(let k=0;k<170;k++)r(Math.random()*62|0,Math.random()*62|0,2,2,Math.random()<.5?'#0000001c':'#ffffff1c');
+    if(i<3)for(let y=0;y<64;y+=16){r(0,y,64,2,'#0005');r((y*3+20)%60,y,2,16,'#0004');r((y*5)%40,y+7,22,1,'#0003')}
+    if(i==3)for(let y=0;y<64;y+=32){r(0,y,64,2,'#0004');r(y?16:48,y,2,32,'#0004')}
+    if(i==4)for(let y=0;y<64;y+=16){r(0,y,64,3,'#d8d0c0');for(let x=(y%32?16:0);x<64;x+=32)r(x,y,3,16,'#d8d0c0')}
+    if(i==5){r(0,0,64,4,'#fff');r(0,60,64,4,'#fff');r(0,0,4,64,'#fff');r(60,0,4,64,'#fff');for(let k=0;k<14;k++)r(14+k,30-k,3,3,'#fff')}
+    if(i==6)for(let y=0;y<64;y+=16){r(0,y+13,64,3,'#0005');for(let x=(y%32?8:0);x<64;x+=16)r(x,y,2,16,'#0003')}
+  });
+})();
+
+/* ---------- shapes: boxes [x0,y0,z0,x1,y1,z1] inside one cell, facing +z ---------- */
+const B=(a,b,c,d,e,f)=>[a,b,c,d,e,f];
+const SHAPES=[
+ ['Block',[B(0,0,0,1,1,1)]],
+ ['Slab',[B(0,0,0,1,.5,1)]],
+ ['Wall',[B(0,0,0,1,1,.2)]],
+ ['Pillar',[B(.35,0,.35,.65,1,.65)]],
+ ['Beam',[B(0,.72,.36,1,1,.64)]],
+ ['Stairs',[B(0,0,0,1,.5,1),B(0,.5,0,1,1,.5)]],
+ ['Roof',[0,1,2,3].map(i=>B(0,i/4,0,1,(i+1)/4,1-i/4))],
+ ['Window',[B(0,0,0,1,.2,.2),B(0,.8,0,1,1,.2),B(0,.2,0,.15,.8,.2),B(.85,.2,0,1,.8,.2),B(.47,.2,.05,.53,.8,.15),B(.15,.47,.05,.85,.53,.15)]],
+ ['Door',[B(0,0,0,1,1,.16)]],
+ ['Fence',[B(.05,0,.4,.2,.8,.6),B(.8,0,.4,.95,.8,.6),B(0,.55,.45,1,.68,.55),B(0,.25,.45,1,.38,.55)]]
+];
+const DOOR=8,ROOF=6;
+function turn(b,r){for(let i=0;i<r;i++)b=[1-b[5],b[1],b[0],1-b[2],b[4],b[3]];return b}
+/* doors are two cells tall in one piece */
+function boxes(p){let l=SHAPES[p.s][1];if(p.s===DOOR)l=p.o?[B(0,0,0,.16,p.h?1:1,1)]:l;return l.map(b=>turn(b,p.r))}
+
+/* ---------- world ---------- */
+const N=64,TOP=32,SEA=2;
+const heights=[];
+const hills=[[15,16,9,6],[48,14,8,4],[50,48,11,7],[12,50,7,3]];
+for(let x=0;x<N;x++){heights[x]=[];for(let z=0;z<N;z++){
+  const edge=Math.hypot(x-31.5,z-31.5)+Math.sin(x*.37)*2+Math.cos(z*.29)*2;
+  let h=edge>30?1:edge>27?3:4;
+  if(h===4)for(const[hx,hz,r,up]of hills){const d=Math.hypot(x-hx,z-hz);if(d<r)h=Math.max(h,4+Math.round(up*(1-d/r)))}
+  heights[x][z]=h}}
+const isPath=(x,z)=>Math.abs(z-32-Math.round(Math.sin(x/7)*3))<2||Math.abs(x-32-Math.round(Math.sin(z/9)*3))<2;
+/* trees: solid cells the player can also break around */
+const nature=new Map(),key=(x,y,z)=>x+','+y+','+z;
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+for(let i=0;i<70;i++){const x=4+rnd()*56|0,z=4+rnd()*56|0,h=heights[x][z];
+  if(h<4||isPath(x,z)||Math.hypot(x-32,z-32)<11)continue;
+  const tall=3+(rnd()*2|0);
+  for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)for(let dy=0;dy<3;dy++)if(Math.abs(dx)+Math.abs(dz)+dy<4)nature.set(key(x+dx,h+tall-1+dy,z+dz),LEAF);
+  for(let y=0;y<tall;y++)nature.set(key(x,h+y,z),TRUNK)}
+let built=new Map();
+try{const s=JSON.parse(localStorage.timberIsle||'[]');for(const[k,p]of s)if(SHAPES[p.s]&&MATS[p.m])built.set(k,p)}catch(e){}
+let saveT;function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.timberIsle=JSON.stringify([...built])}catch(e){}},300)}
+
+/* what occupies a cell, as collision boxes */
+const FULL=[B(0,0,0,1,1,1)];
+function cell(x,y,z){
+  if(x<0||z<0||x>=N||z>=N)return null;
+  if(y<heights[x][z])return FULL;
+  const k=key(x,y,z),p=built.get(k);if(p)return boxes(p);
+  return nature.has(k)?FULL:null;
+}
+
+/* ---------- mesh building ---------- */
+const FACES=[ /* normal, light, corners */
+ [[1,0,0],.78,[[1,0,1],[1,0,0],[1,1,0],[1,1,1]]],[[-1,0,0],.68,[[0,0,0],[0,0,1],[0,1,1],[0,1,0]]],
+ [[0,1,0],1,[[0,1,1],[1,1,1],[1,1,0],[0,1,0]]],[[0,-1,0],.5,[[0,0,0],[1,0,0],[1,0,1],[0,0,1]]],
+ [[0,0,1],.88,[[0,0,1],[1,0,1],[1,1,1],[0,1,1]]],[[0,0,-1],.6,[[1,0,0],[0,0,0],[0,1,0],[1,1,0]]]];
+function vert(a,p,t,light,u,v){const col=t%4,row=t>>2,e=.02;a.push(p[0],p[1],p[2],(col+e+u*(1-2*e))/4,(row+e+(1-v)*(1-2*e))/4,light)}
+function quad(a,pts,t,light,uv){for(const i of[0,1,2,0,2,3])vert(a,pts[i],t,light,uv[i][0],uv[i][1])}
+function addBox(a,x,y,z,b,t,skip){
+  for(let f=0;f<6;f++){const[n,l,cs]=FACES[f];if(skip&&skip(n))continue;
+    const pts=cs.map(c=>[x+b[c[0]*3],y+b[1+c[1]*3],z+b[2+c[2]*3]]);
+    const uv=cs.map(c=>{const q=[b[c[0]*3],b[1+c[1]*3],b[2+c[2]*3]];return n[0]?[q[2],q[1]]:n[1]?[q[0],q[2]]:[q[0],q[1]]});
+    quad(a,pts,t,l,uv)}
+}
+/* roof is drawn as a smooth wedge */
+function addWedge(a,x,y,z,r,t){
+  const P=(px,py,pz)=>{let X=px,Z=pz;for(let i=0;i<r;i++)[X,Z]=[1-Z,X];return[x+X,y+py,z+Z]};
+  const S=[[0,0],[1,0],[1,1],[0,1]];
+  quad(a,[P(0,0,1),P(1,0,1),P(1,1,0),P(0,1,0)],t,.95,S);
+  quad(a,[P(1,0,0),P(0,0,0),P(0,1,0),P(1,1,0)],t,.65,S);
+  quad(a,[P(0,0,0),P(1,0,0),P(1,0,1),P(0,0,1)],t,.5,S);
+  vert(a,P(0,0,0),t,.75,0,0);vert(a,P(0,0,1),t,.75,1,0);vert(a,P(0,1,0),t,.75,0,1);
+  vert(a,P(1,0,1),t,.8,0,0);vert(a,P(1,0,0),t,.8,1,0);vert(a,P(1,1,0),t,.8,1,1);
+}
+function addPiece(a,x,y,z,p){
+  if(p.s===ROOF)addWedge(a,x,y,z,p.r,p.m);else for(const b of boxes(p))addBox(a,x,y,z,b,p.m);
+}
+function upload(buf,a){gl.bindBuffer(gl.ARRAY_BUFFER,buf.b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(a),gl.STATIC_DRAW);buf.n=a.length/6}
+const mk=()=>({b:gl.createBuffer(),n:0});
+const land=mk(),solid=mk(),glass=mk(),water=mk(),ghost=mk();
+(function(){const a=[];
+  for(let x=0;x<N;x++)for(let z=0;z<N;z++){const h=heights[x][z],top=h<4?SAND:isPath(x,z)?PATH:GRASS;
+    quad(a,FACES[2][2].map(c=>[x+c[0],h,z+c[2]]),top,1-(h%2)*.05,[[0,0],[1,0],[1,1],[0,1]]);
+    for(const f of[0,1,4,5]){const[n,l,cs]=FACES[f],nx=x+n[0],nz=z+n[2],low=(nx<0||nz<0||nx>=N||nz>=N)?0:heights[nx][nz];
+      for(let y=low;y<h;y++)quad(a,cs.map(c=>[x+c[0],y+c[1],z+c[2]]),h<4?SAND:DIRT,l,[[0,0],[1,0],[1,1],[0,1]])}}
+  for(const[k,t]of nature){const[x,y,z]=k.split(',').map(Number);
+    addBox(a,x,y,z,FULL[0],t,n=>nature.has(key(x+n[0],y+n[1],z+n[2])))}
+  upload(land,a);
+  const w=[];quad(w,[[-200,SEA-.4,264],[264,SEA-.4,264],[264,SEA-.4,-200],[-200,SEA-.4,-200]],5,.62,[[0,0],[1,0],[1,1],[0,1]]);upload(water,w);
+})();
+function rebuild(){const a=[],g=[];for(const[k,p]of built){const[x,y,z]=k.split(',').map(Number);addPiece(p.m===5?g:a,x,y,z,p)}upload(solid,a);upload(glass,g);save()}
+
+/* ---------- shaders ---------- */
+function sh(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s}
+const prog=gl.createProgram();
+gl.attachShader(prog,sh(gl.VERTEX_SHADER,'attribute vec3 p;attribute vec2 t;attribute float l;uniform mat4 m;uniform vec3 eye;varying vec2 v;varying float k,f;void main(){gl_Position=m*vec4(p,1.);v=t;k=l;f=clamp((distance(p.xz,eye.xz)-30.)/45.,0.,1.);}'));
+gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,'precision mediump float;uniform sampler2D s;uniform float al;varying vec2 v;varying float k,f;void main(){vec4 c=texture2D(s,v);gl_FragColor=vec4(mix(c.rgb*k,vec3(.56,.81,.96),f),al);}'));
+gl.linkProgram(prog);gl.useProgram(prog);
+const loc=n=>gl.getAttribLocation(prog,n),aP=loc('p'),aT=loc('t'),aL=loc('l'),uM=gl.getUniformLocation(prog,'m'),uE=gl.getUniformLocation(prog,'eye'),uA=gl.getUniformLocation(prog,'al');
+[aP,aT,aL].forEach(a=>gl.enableVertexAttribArray(a));
+gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,atlas);
+for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.NEAREST],[gl.TEXTURE_MAG_FILTER,gl.NEAREST],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
+function draw(buf,alpha){if(!buf.n)return;gl.bindBuffer(gl.ARRAY_BUFFER,buf.b);gl.vertexAttribPointer(aP,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(aT,2,gl.FLOAT,false,24,12);gl.vertexAttribPointer(aL,1,gl.FLOAT,false,24,20);gl.uniform1f(uA,alpha);gl.drawArrays(gl.TRIANGLES,0,buf.n)}
+
+/* ---------- player ---------- */
+const P={x:32.5,y:4,z:40.5,yaw:0,pitch:-.15,vy:0,fly:false,ground:false};
+const keys={},joy={x:0,y:0,id:null};let shape=0,mat=0,rot=0,touchUp=false,touchDown=false,playing=false;
+function blocked(x,y,z){const r=.25,H=1.6;
+  if(x<r||z<r||x>N-r||z>N-r)return true;
+  for(let cx=Math.floor(x-r);cx<=Math.floor(x+r);cx++)for(let cz=Math.floor(z-r);cz<=Math.floor(z+r);cz++)for(let cy=Math.floor(y)-0;cy<=Math.floor(y+H);cy++){
+    const l=cell(cx,cy,cz);if(!l)continue;
+    for(const b of l)if(x+r>cx+b[0]&&x-r<cx+b[3]&&y+H>cy+b[1]+.001&&y<cy+b[4]-.001&&z+r>cz+b[2]&&z-r<cz+b[5])return true}
+  return false}
+function slide(dx,dz){
+  if(!dx&&!dz)return;
+  if(!blocked(P.x+dx,P.y,P.z+dz)){P.x+=dx;P.z+=dz;return}
+  /* walk up slabs, stairs and roofs */
+  if(P.ground)for(let s=.13;s<=.55;s+=.14)if(!blocked(P.x+dx,P.y+s,P.z+dz)){P.x+=dx;P.z+=dz;P.y+=s;return}
+}
+function update(dt){
+  let f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-joy.y,s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+joy.x;
+  if(keys.ArrowLeft)P.yaw-=2*dt;if(keys.ArrowRight)P.yaw+=2*dt;
+  const l=Math.hypot(f,s);if(l>1){f/=l;s/=l}
+  const v=(P.fly?8:4.5)*dt,sn=Math.sin(P.yaw),cs=Math.cos(P.yaw);
+  slide((sn*f+cs*s)*v,0);slide(0,(-cs*f+sn*s)*v);
+  const up=keys.Space||touchUp,dn=keys.ShiftLeft||touchDown;
+  if(P.fly)P.vy=((up?1:0)-(dn?1:0))*6;else{if(up&&P.ground)P.vy=7;P.vy=Math.max(P.vy-20*dt,-14)}
+  const ny=P.y+P.vy*dt;
+  if(ny<TOP+8&&!blocked(P.x,ny,P.z)){P.y=ny;P.ground=false}else{P.ground=P.vy<0;P.vy=0}
+}
+
+/* ---------- aiming: walk the ray cell by cell ---------- */
+function rayBox(o,d,b,x,y,z){let near=-1e9,far=1e9,n;const c=[x,y,z];
+  for(let i=0;i<3;i++){const lo=c[i]+b[i],hi=c[i]+b[i+3];if(!d[i]){if(o[i]<lo||o[i]>hi)return;continue}
+    let a=(lo-o[i])/d[i],z2=(hi-o[i])/d[i];if(a>z2)[a,z2]=[z2,a];
+    if(a>near){near=a;n=[0,0,0];n[i]=d[i]>0?-1:1}if(z2<far)far=z2}
+  return near<=far&&near>0?{t:near,n}:undefined}
+const eye=()=>[P.x,P.y+1.45,P.z];
+const dir=()=>[Math.sin(P.yaw)*Math.cos(P.pitch),Math.sin(P.pitch),-Math.cos(P.yaw)*Math.cos(P.pitch)];
+function aim(){
+  const o=eye(),d=dir(),c=o.map(Math.floor),st=d.map(Math.sign),td=d.map(v=>Math.abs(1/v));
+  const tm=d.map((v,i)=>v>0?(c[i]+1-o[i])*td[i]:(o[i]-c[i])*td[i]);
+  for(let i=0;i<60;i++){
+    const l=cell(c[0],c[1],c[2]);
+    if(l){let best;for(const b of l){const h=rayBox(o,d,b,...c);if(h&&(!best||h.t<best.t))best=h}
+      if(best&&best.t<9)return{c:[...c],n:best.n,t:best.t}}
+    const a=tm[0]<tm[1]?(tm[0]<tm[2]?0:2):(tm[1]<tm[2]?1:2);
+    if(tm[a]>9)return null;tm[a]+=td[a];c[a]+=st[a];
+  }
+  return null}
+function target(){const h=aim();if(!h)return null;const c=h.c.map((v,i)=>v+h.n[i]);
+  return c[0]>=0&&c[2]>=0&&c[0]<N&&c[2]<N&&c[1]>=0&&c[1]<TOP&&!cell(...c)?c:null}
+const facing=()=>((Math.round(P.yaw/(Math.PI/2))%4+4)%4+rot)%4;
+function place(){
+  const h=aim();if(!h)return;
+  const hp=built.get(key(...h.c));
+  if(hp&&hp.s===DOOR){hp.o=hp.o?0:1;for(const dy of[-1,1]){const q=built.get(key(h.c[0],h.c[1]+dy,h.c[2]));if(q&&q.s===DOOR&&q.h!==hp.h)q.o=hp.o}rebuild();return}
+  const c=target();if(!c)return;
+  const set=(y,p)=>built.set(key(c[0],y,c[2]),p);
+  set(c[1],{s:shape,m:mat,r:facing(),h:0,o:0});
+  if(blocked(P.x,P.y,P.z)){built.delete(key(...c));return}
+  if(shape===DOOR&&c[1]+1<TOP&&!cell(c[0],c[1]+1,c[2])){set(c[1]+1,{s:DOOR,m:mat,r:facing(),h:1,o:0});if(blocked(P.x,P.y,P.z))built.delete(key(c[0],c[1]+1,c[2]))}
+  rebuild();
+}
+function destroy(){const h=aim();if(!h)return;const k=key(...h.c),p=built.get(k);if(!p)return;built.delete(k);
+  if(p.s===DOOR){const k2=key(h.c[0],h.c[1]+(p.h?-1:1),h.c[2]),q=built.get(k2);if(q&&q.s===DOOR&&q.h!==p.h)built.delete(k2)}
+  rebuild()}
+
+/* ---------- menus ---------- */
+function chips(id,names,get,set){const el=$(id);names.forEach((n,i)=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>{set(i);paint()};el.appendChild(b)})}
+chips('shapes',SHAPES.map(s=>s[0]),()=>shape,i=>shape=i);chips('mats',MATS,()=>mat,i=>mat=i);
+function paint(){[...$('shapes').children].forEach((b,i)=>b.className=i===shape?'on':'');[...$('mats').children].forEach((b,i)=>b.className=i===mat?'on':'');$('fly').textContent='Fly: '+(P.fly?'on':'off')+' (F)'}
+paint();
+const toggleFly=()=>{P.fly=!P.fly;P.vy=0;paint()},rotate=()=>rot=(rot+1)%4;
+$('fly').onclick=toggleFly;$('rot').onclick=rotate;
+let armed=0;$('clear').onclick=()=>{const b=$('clear');if(!armed){b.textContent='Tap again to clear';armed=setTimeout(()=>{armed=0;b.textContent='Clear builds'},3000)}else{clearTimeout(armed);armed=0;b.textContent='Clear builds';built.clear();rebuild()}};
+$('q').onclick=()=>{$('help').style.display='flex';playing=false;if(document.pointerLockElement)document.exitPointerLock()};
+$('go').onclick=()=>{$('help').style.display='none';playing=true;document.activeElement.blur()};
+addEventListener('keydown',e=>{keys[e.code]=true;if(!playing)return;
+  if(e.code==='Space')e.preventDefault();if(e.repeat)return;
+  if(e.code==='KeyF')toggleFly();if(e.code==='KeyR')rotate();
+  if(e.code==='KeyQ'){mat=(mat+1)%MATS.length;paint()}
+  if(e.code.startsWith('Digit')){shape=(+e.code[5]+9)%10;paint()}});
+addEventListener('keyup',e=>keys[e.code]=false);
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false;touchUp=touchDown=false});
+
+/* ---------- pointer: capture if allowed, drag to look if not ---------- */
+const look=(dx,dy,k)=>{P.yaw+=dx*k;P.pitch=Math.max(-1.5,Math.min(1.5,P.pitch-dy*k))};
+let drag=null;
+cv.addEventListener('pointerdown',e=>{
+  if(!playing)return;
+  if(e.pointerType==='mouse'){
+    if(document.pointerLockElement===cv){e.button===2?destroy():place();return}
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,moved:0,btn:e.button};return}
+  if(e.clientX<innerWidth/2&&joy.id===null){joy.id=e.pointerId;joy.ox=e.clientX;joy.oy=e.clientY}
+  else if(!drag)drag={id:e.pointerId,x:e.clientX,y:e.clientY,touch:true};
+});
+addEventListener('pointermove',e=>{
+  if(document.pointerLockElement===cv){look(e.movementX,e.movementY,.0025);return}
+  if(e.pointerId===joy.id){joy.x=Math.max(-1,Math.min(1,(e.clientX-joy.ox)/45));joy.y=Math.max(-1,Math.min(1,(e.clientY-joy.oy)/45))}
+  if(drag&&e.pointerId===drag.id){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.moved+=Math.abs(dx)+Math.abs(dy);look(dx,dy,.006);drag.x=e.clientX;drag.y=e.clientY}
+});
+function release(e){
+  if(e.pointerId===joy.id){joy.id=null;joy.x=joy.y=0}
+  if(drag&&e.pointerId===drag.id){
+    if(!drag.touch&&drag.moved<6&&e.type==='pointerup'){drag.btn===2?destroy():place();
+      try{const p=cv.requestPointerLock();if(p&&p.catch)p.catch(()=>{})}catch(err){}}
+    drag=null}
+}
+addEventListener('pointerup',release);addEventListener('pointercancel',release);
+addEventListener('contextmenu',e=>e.preventDefault());
+function hold(id,down,end){const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();down()});if(end)for(const n of['pointerup','pointercancel','pointerleave'])b.addEventListener(n,end)}
+hold('place',place);hold('break',destroy);hold('jump',()=>touchUp=true,()=>touchUp=false);hold('down',()=>touchDown=true,()=>touchDown=false);
+if(matchMedia('(pointer:coarse)').matches)document.body.classList.add('touch');
+function layout(){const h=$('bar').offsetHeight;[['place',24],['break',20],['jump',106],['down',94]].forEach(([i,o])=>$(i).style.bottom=h+o+'px');$('stick').style.bottom=h+24+'px'}
+
+/* ---------- draw ---------- */
+function resize(){const s=Math.min(1,960/Math.max(innerWidth,innerHeight));cv.width=innerWidth*s;cv.height=innerHeight*s;gl.viewport(0,0,cv.width,cv.height);layout()}
+addEventListener('resize',resize);resize();
+function matrix(){const e=eye(),f=dir(),a=cv.width/cv.height,t=1/Math.tan(.62),n=.1,far=300;
+  const cy=Math.cos(P.yaw),sy=Math.sin(P.yaw),r=[cy,0,sy],u=[r[1]*f[2]-r[2]*f[1],r[2]*f[0]-r[0]*f[2],r[0]*f[1]-r[1]*f[0]];
+  const dot=v=>v[0]*e[0]+v[1]*e[1]+v[2]*e[2],A=(far+n)/(n-far),C=2*far*n/(n-far),m=[];
+  for(let i=0;i<3;i++)m.push(r[i]*t/a,u[i]*t,-f[i]*A,f[i]);
+  m.push(-dot(r)*t/a,-dot(u)*t,dot(f)*A+C,-dot(f));
+  return m}
+gl.enable(gl.DEPTH_TEST);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+function render(){
+  gl.clearColor(.56,.81,.96,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  gl.uniformMatrix4fv(uM,false,matrix());gl.uniform3fv(uE,eye());
+  draw(land,1);draw(solid,1);draw(water,1);
+  gl.enable(gl.BLEND);gl.depthMask(false);draw(glass,.5);
+  const c=playing&&target();
+  if(c){const a=[];addPiece(a,...c,{s:shape,m:mat,r:facing(),h:0,o:0});upload(ghost,a);draw(ghost,.45)}
+  gl.depthMask(true);gl.disable(gl.BLEND);
+}
+rebuild();
+let last=0;
+function loop(t){requestAnimationFrame(loop);if(t-last<15)return;const dt=Math.min(.05,(t-last)/1000);last=t;if(playing)update(dt);render()}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
