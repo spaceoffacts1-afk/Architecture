@@ -1,0 +1,1271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Timber Isle 2.0</title>
+<style>
+:root {
+  --bg: rgba(15, 20, 28, 0.88);
+  --bg-solid: #11161f;
+  --accent: #f5c542;
+  --accent2: #4cc9f0;
+  --border: rgba(255,255,255,0.16);
+  --text: #f3f6fa;
+  --muted: #a3b1c6;
+  --danger: #e05252;
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; height: 100%; overflow: hidden;
+  touch-action: none; user-select: none; -webkit-user-select: none;
+  font: 13px/1.35 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  color: var(--text); background: #0d1520;
+}
+canvas#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+/* Crosshair & Mining progress */
+#cross {
+  position: fixed; left: 50%; top: 50%; width: 14px; height: 14px;
+  margin: -7px 0 0 -7px; pointer-events: none; z-index: 4;
+}
+#cross::before, #cross::after {
+  content: ""; position: absolute; background: #fff; box-shadow: 0 0 3px #000;
+}
+#cross::before { left: 6px; top: 0; width: 2px; height: 14px; }
+#cross::after { top: 6px; left: 0; width: 14px; height: 2px; }
+#mineBar {
+  position: fixed; left: 50%; top: 54%; transform: translateX(-50%);
+  width: 90px; height: 8px; background: rgba(0,0,0,0.65);
+  border: 1px solid rgba(255,255,255,0.4); border-radius: 99px;
+  display: none; overflow: hidden; pointer-events: none; z-index: 4;
+}
+#mineFill { height: 100%; width: 0%; background: linear-gradient(90deg, #f5c542, #ff8800); }
+
+/* Top HUD */
+#top {
+  position: fixed; left: 10px; top: 10px; right: 10px;
+  display: flex; gap: 6px; flex-wrap: wrap; align-items: center; z-index: 5;
+  pointer-events: none;
+}
+#top > * { pointer-events: auto; }
+.hud-pill {
+  background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+  padding: 5px 10px; font-weight: 600; font-size: 12px; color: var(--text);
+  backdrop-filter: blur(8px); display: flex; align-items: center; gap: 8px;
+}
+button, .btn {
+  font: 600 12px system-ui, sans-serif; color: var(--text);
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 8px; padding: 6px 11px; cursor: pointer;
+  white-space: nowrap; transition: transform .08s, border-color .15s, background .15s;
+}
+button:hover { border-color: var(--accent); background: rgba(30, 38, 52, 0.95); }
+button:active { transform: scale(0.96); }
+button.on { border-color: var(--accent); background: rgba(140, 102, 18, 0.85); color: #fff; }
+button.danger:hover { border-color: var(--danger); background: rgba(130, 35, 35, 0.85); }
+.spacer { flex: 1; }
+input[type=range] { width: 70px; accent-color: var(--accent); cursor: pointer; }
+
+/* Bottom Hotbar */
+#bar {
+  position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%);
+  max-width: calc(100vw - 16px); background: var(--bg);
+  border: 1px solid var(--border); border-radius: 12px;
+  padding: 6px 8px; z-index: 5; backdrop-filter: blur(10px);
+  display: flex; flex-direction: column; gap: 5px;
+}
+.row {
+  display: flex; gap: 4px; overflow-x: auto; touch-action: pan-x;
+  align-items: center; justify-content: safe center; padding: 1px;
+}
+.row::-webkit-scrollbar { height: 4px; }
+.row::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 4px; }
+.slot {
+  position: relative; width: 42px; height: 42px; flex: none;
+  border-radius: 7px; border: 2px solid rgba(255,255,255,0.18);
+  background: rgba(0,0,0,0.45); display: flex; align-items: center;
+  justify-content: center; cursor: pointer; overflow: hidden; padding: 0;
+}
+.slot.on { border-color: var(--accent); box-shadow: 0 0 10px rgba(245,197,66,0.45); }
+.slot canvas { width: 32px; height: 32px; image-rendering: pixelated; border-radius: 3px; }
+.slot .num {
+  position: absolute; top: 1px; left: 3px; font-size: 9px;
+  color: rgba(255,255,255,0.8); text-shadow: 0 1px 2px #000;
+}
+.slot .qty {
+  position: absolute; bottom: 1px; right: 3px; font-size: 9px; font-weight: 700;
+  color: #ffd54a; text-shadow: 0 1px 2px #000;
+}
+.chip { padding: 4px 8px; font-size: 11px; border-radius: 6px; }
+#selectedInfo {
+  text-align: center; font-size: 11px; color: var(--muted);
+  display: flex; justify-content: center; gap: 14px;
+}
+
+/* Modals: Main Menu & Inventory */
+.modal {
+  position: fixed; inset: 0; z-index: 20; display: flex;
+  align-items: center; justify-content: center; padding: 16px;
+  background: radial-gradient(circle at center, rgba(16,24,36,0.82), rgba(7,10,16,0.94));
+  backdrop-filter: blur(8px);
+}
+.modal.hidden { display: none; }
+.card {
+  width: min(860px, 100%); max-height: 88vh; overflow: auto;
+  background: var(--bg-solid); border: 1px solid var(--border);
+  border-radius: 16px; padding: 24px; box-shadow: 0 24px 60px rgba(0,0,0,0.65);
+}
+.menu-card { text-align: center; max-width: 680px; }
+h1 {
+  margin: 0; font-size: clamp(32px, 6vw, 52px); letter-spacing: 5px;
+  background: linear-gradient(135deg, #ffe58f, #f5c542 50%, #ff9933);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+.subtitle { color: var(--muted); margin: 6px 0 18px; font-size: 14px; }
+.controls-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px; text-align: left; margin: 16px 0;
+  background: rgba(255,255,255,0.04); padding: 14px; border-radius: 10px;
+  border: 1px solid rgba(255,255,255,0.08);
+}
+.controls-grid div { font-size: 12px; color: #dbe4f0; }
+.controls-grid b { color: var(--accent); }
+#go {
+  font-size: 16px; padding: 13px 36px; border-radius: 10px;
+  background: linear-gradient(135deg, #f5c542, #d48806); color: #111;
+  border: none; font-weight: 800; letter-spacing: 1px; margin-top: 8px;
+}
+#go:hover { filter: brightness(1.08); }
+
+/* Inventory Modal */
+.inv-head {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  justify-content: space-between; margin-bottom: 12px;
+}
+.inv-head h2 { margin: 0; font-size: 20px; color: var(--accent); }
+.inv-tools { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.inv-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+  gap: 6px; max-height: 55vh; overflow-y: auto; padding-right: 4px;
+}
+.inv-item {
+  background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 8px; padding: 6px 4px; display: flex; flex-direction: column;
+  align-items: center; gap: 4px; cursor: pointer; font-size: 10px; text-align: center;
+}
+.inv-item:hover { border-color: var(--accent); background: rgba(255,255,255,0.09); }
+.inv-item.on { border-color: var(--accent); background: rgba(140,102,18,0.45); }
+.inv-item canvas { width: 34px; height: 34px; image-rendering: pixelated; border-radius: 4px; }
+.inv-item .label { line-height: 1.15; color: #e2e8f0; }
+.inv-item .cnt { color: var(--accent); font-weight: 700; }
+input.search {
+  background: #0a0f16; color: var(--text); border: 1px solid var(--border);
+  border-radius: 8px; padding: 6px 10px; font-size: 12px; outline: none;
+}
+input.search:focus { border-color: var(--accent); }
+
+/* Toast */
+#toast {
+  position: fixed; top: 58px; left: 50%; transform: translateX(-50%);
+  background: rgba(15,20,28,0.92); border: 1px solid var(--accent);
+  color: #fff; padding: 6px 14px; border-radius: 99px; font-size: 12px;
+  pointer-events: none; opacity: 0; transition: opacity .2s; z-index: 30;
+}
+#toast.show { opacity: 1; }
+
+/* Touch Controls */
+.t {
+  position: fixed; display: none; width: 58px; height: 58px; border-radius: 50%;
+  padding: 0; touch-action: none; z-index: 6; font-size: 11px;
+  background: rgba(15,20,28,0.75); border: 2px solid rgba(255,255,255,0.35);
+}
+body.touch .t { display: block; }
+#place { right: 16px; bottom: 130px; width: 70px; height: 70px; }
+#break { right: 98px; bottom: 124px; }
+#jump { right: 20px; bottom: 210px; }
+#down { right: 90px; bottom: 198px; }
+#stick {
+  position: fixed; left: 22px; bottom: 130px; width: 92px; height: 92px;
+  border: 2px solid rgba(255,255,255,0.45); border-radius: 50%;
+  display: none; pointer-events: none; z-index: 6;
+}
+body.touch #stick { display: block; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="cross"></div>
+<div id="mineBar"><div id="mineFill"></div></div>
+<div id="toast"></div>
+<div id="stick"></div>
+
+<div id="top">
+  <div class="hud-pill" id="coords">X:48 Y:6 Z:48</div>
+  <div class="hud-pill" id="timeHud">☀ Day</div>
+  <button id="fly">Fly: Off (F)</button>
+  <button id="modeBtn" class="on">Creative</button>
+  <button id="rot">Rotate (R)</button>
+  <button id="invBtn">Inventory (E)</button>
+  <button id="shuffleBtn">Shuffle</button>
+  <div class="spacer"></div>
+  <button id="soundBtn">🔊 Sound: On</button>
+  <div class="hud-pill" style="padding:4px 8px">Vol <input id="volSlider" type="range" min="0" max="1" step="0.05" value="0.6"></div>
+  <button id="saveBtn">Save</button>
+  <button id="loadBtn">Load</button>
+  <button id="resetBtn" class="danger">Reset</button>
+  <button id="helpBtn">Menu</button>
+</div>
+
+<button class="t" id="place">PLACE</button>
+<button class="t" id="break">MINE</button>
+<button class="t" id="jump">UP</button>
+<button class="t" id="down">DOWN</button>
+
+<div id="bar">
+  <div id="selectedInfo">
+    <span id="selMatName">Oak wood</span>
+    <span id="selShapeName">Shape: Block</span>
+    <span id="selToolName">Tool: Hand</span>
+  </div>
+  <div class="row" id="hotbar"></div>
+  <div class="row" id="shapes"></div>
+  <div class="row" id="tools"></div>
+</div>
+
+<!-- Main Menu -->
+<div class="modal" id="help">
+  <div class="card menu-card">
+    <h1>TIMBER ISLE 2.0</h1>
+    <p class="subtitle">3D Sandbox Building &amp; Deep Underground Exploration • 56 Materials • 13 Tools • Day/Night Cycle</p>
+    <div class="controls-grid">
+      <div><b>WASD / Arrows:</b> Move around</div>
+      <div><b>Mouse:</b> Look (click to lock, or drag)</div>
+      <div><b>Left-Click:</b> Place block / Open door</div>
+      <div><b>Right-Click:</b> Break / Hold to mine</div>
+      <div><b>Space:</b> Jump / Fly up</div>
+      <div><b>Shift:</b> Descend while flying</div>
+      <div><b>F:</b> Toggle Fly mode</div>
+      <div><b>R:</b> Rotate block shape</div>
+      <div><b>E:</b> Open Inventory (56+ blocks)</div>
+      <div><b>Q:</b> Next material</div>
+      <div><b>1–9, 0:</b> Select hotbar slot</div>
+      <div><b>ESC:</b> Release mouse cursor</div>
+    </div>
+    <p style="font-size:12px;color:var(--muted);margin:8px 0 14px">
+      Dig up to <b>100 blocks underground</b> to discover caves, tunnels, coal, iron, copper, gold, lapis, redstone, emerald, and diamond!
+      Progress auto-saves locally in your browser.
+    </p>
+    <button id="go">START BUILDING</button>
+  </div>
+</div>
+
+<!-- Inventory Modal -->
+<div class="modal hidden" id="invModal">
+  <div class="card">
+    <div class="inv-head">
+      <h2>Inventory &amp; Materials</h2>
+      <div class="inv-tools">
+        <input class="search" id="invSearch" type="text" placeholder="Search blocks...">
+        <button id="invShuffle">🎲 Shuffle</button>
+        <button id="invClose">Close (E)</button>
+      </div>
+    </div>
+    <div class="inv-grid" id="invGrid"></div>
+  </div>
+</div>
+
+<input type="file" id="loadFile" accept=".json" style="display:none">
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const cv = $('c');
+const gl = cv.getContext('webgl', { antialias: false, powerPreference: 'low-power' });
+if (!gl) {
+  $('help').innerHTML = '<div class="card menu-card"><p>WebGL is disabled in this browser. Enable hardware acceleration in Chrome to play Timber Isle 2.0.</p></div>';
+  throw new Error('no webgl');
+}
+
+/* ==================== AUDIO ENGINE (Web Audio API) ==================== */
+let audioCtx = null, soundOn = true, volume = 0.6;
+function ensureAudio() {
+  if (!soundOn) return null;
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) audioCtx = new AC();
+  }
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(()=>{});
+  return audioCtx;
+}
+function tone(freq, dur, type='sine', vol=0.25, slideTo=null) {
+  const ctx = ensureAudio(); if (!ctx) return;
+  const now = ctx.currentTime;
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, now);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, now + dur);
+  g.gain.setValueAtTime(Math.max(0.001, vol * volume), now);
+  g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+  o.connect(g); g.connect(ctx.destination);
+  o.start(now); o.stop(now + dur);
+}
+function noiseBurst(dur, freq=600, vol=0.18) {
+  const ctx = ensureAudio(); if (!ctx) return;
+  const bufSize = Math.floor(ctx.sampleRate * dur);
+  const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < bufSize; i++) d[i] = Math.random() * 2 - 1;
+  const src = ctx.createBufferSource(); src.buffer = buf;
+  const flt = ctx.createBiquadFilter(); flt.type = 'lowpass'; flt.frequency.value = freq;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(Math.max(0.001, vol * volume), ctx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+  src.connect(flt); flt.connect(g); g.connect(ctx.destination);
+  src.start();
+}
+const sfx = {
+  stepGrass: () => noiseBurst(0.06, 420, 0.08),
+  stepStone: () => { noiseBurst(0.04, 1200, 0.09); tone(160, 0.04, 'triangle', 0.06); },
+  stepWood:  () => tone(190 + Math.random()*30, 0.055, 'triangle', 0.10, 110),
+  jump:      () => tone(210, 0.12, 'sine', 0.12, 420),
+  place:     () => { tone(240 + Math.random()*40, 0.07, 'triangle', 0.18, 120); noiseBurst(0.04, 900, 0.08); },
+  break:     () => { noiseBurst(0.11, 700, 0.22); tone(140, 0.09, 'sawtooth', 0.10, 60); },
+  mineOre:   () => { tone(680, 0.09, 'triangle', 0.20, 980); noiseBurst(0.08, 1600, 0.15); },
+  collect:   () => tone(520, 0.09, 'sine', 0.15, 780),
+  inv:       () => tone(340, 0.07, 'sine', 0.12, 460),
+  select:    () => tone(420, 0.04, 'triangle', 0.08),
+};
+
+/* ==================== 56+ MATERIALS & PROCEDURAL ATLAS ==================== */
+// [name, hexColor, pattern, hardness, bestTool ('pick'|'axe'|'shovel'|'none'), transparent?, emissive?]
+const MAT_DEFS = [
+  ['Oak wood','#b98a4e','plank',1.2,'axe'],
+  ['Birch wood','#e0cc98','plank',1.2,'axe'],
+  ['Spruce wood','#6f4e37','plank',1.2,'axe'],
+  ['Dark oak','#4b301c','plank',1.3,'axe'],
+  ['Jungle wood','#a67252','plank',1.2,'axe'],
+  ['Acacia wood','#b85d3b','plank',1.2,'axe'],
+  ['Cherry wood','#e0a6aa','plank',1.2,'axe'],
+  ['Stone','#8e8e8a','stone',2.0,'pick'],
+  ['Cobblestone','#7d7d78','cobble',2.2,'pick'],
+  ['Mossy stone','#6e7d63','mossy',2.1,'pick'],
+  ['Deepslate','#494b52','stone',3.0,'pick'],
+  ['Bricks','#a64b3a','brick',2.0,'pick'],
+  ['Red bricks','#8c2f27','brick',2.0,'pick'],
+  ['Sandstone','#d9c68d','sandstone',1.5,'pick'],
+  ['Smooth sandstone','#e3d29e','smooth',1.4,'pick'],
+  ['Quartz','#edeae4','smooth',1.8,'pick'],
+  ['Light quartz','#f7f5f0','smooth',1.7,'pick'],
+  ['Polished quartz','#e6e1d6','border',1.8,'pick'],
+  ['Quartz pillar','#ece8df','pillar',1.8,'pick'],
+  ['Marble','#e9edf0','marble',2.1,'pick'],
+  ['Granite','#a16e5b','speckle',2.0,'pick'],
+  ['Diorite','#c9c9c7','speckle',2.0,'pick'],
+  ['Andesite','#838582','speckle',2.0,'pick'],
+  ['Obsidian','#22182e','obsidian',5.0,'pick'],
+  ['Bedrock','#2e2e2e','bedrock',999,'none'],
+  ['Iron block','#d0d4d8','metal',3.0,'pick'],
+  ['Gold block','#f2c138','metal',2.5,'pick'],
+  ['Diamond block','#5be3e8','metal',3.5,'pick'],
+  ['Emerald block','#38c96b','metal',3.5,'pick'],
+  ['Copper block','#c7734c','metal',2.6,'pick'],
+  ['Coal block','#29292b','stone',2.2,'pick'],
+  ['Lapis block','#2955b8','speckle',2.6,'pick'],
+  ['Redstone block','#b52222','metal',2.6,'pick'],
+  ['Glass','#bce8f7','glass',0.6,'none',true],
+  ['Tinted glass','#435461','glass',0.7,'none',true],
+  ['Glowstone','#ffd966','glow',0.8,'none',false,true],
+  ['Sea lantern','#9ef0e8','lantern',0.8,'none',false,true],
+  ['Ice','#a2d8f5','ice',0.9,'pick',true],
+  ['Packed ice','#80bfe3','ice',1.4,'pick'],
+  ['Snow block','#f2f7fa','noise',0.7,'shovel'],
+  ['Clay','#9aa4ad','noise',1.0,'shovel'],
+  ['Terracotta','#a65e44','smooth',1.6,'pick'],
+  ['White concrete','#e6e6e6','smooth',2.0,'pick'],
+  ['Black concrete','#26282b','smooth',2.0,'pick'],
+  ['Blue concrete','#2d55a6','smooth',2.0,'pick'],
+  ['Green concrete','#3e7a3c','smooth',2.0,'pick'],
+  ['Purple concrete','#6c3a94','smooth',2.0,'pick'],
+  ['Wool','#e8e4dc','wool',0.6,'none'],
+  ['Leaves','#3f8f3a','leaf',0.4,'none'],
+  ['Moss block','#5d8a3a','noise',0.5,'shovel'],
+  ['Prismarine','#5ca19a','cobble',2.4,'pick'],
+  ['End stone','#ded99e','speckle',2.5,'pick'],
+  /* Natural terrain & ore tiles */
+  ['Grass','#58a839','grass',0.7,'shovel'],
+  ['Dirt','#855b3a','noise',0.7,'shovel'],
+  ['Sand','#e0cd94','noise',0.6,'shovel'],
+  ['Path','#bda374','noise',0.8,'shovel'],
+  ['Coal ore','#7a7a78','ore:#1f1f21',2.4,'pick'],
+  ['Iron ore','#7e7d7b','ore:#d1a68a',2.8,'pick'],
+  ['Copper ore','#7e7d7b','ore:#d47b4a',2.6,'pick'],
+  ['Gold ore','#7e7d7b','ore:#f5c542',3.0,'pick'],
+  ['Lapis ore','#7e7d7b','ore:#2e66e8',3.0,'pick'],
+  ['Redstone ore','#7e7d7b','ore:#d92929',3.0,'pick'],
+  ['Emerald ore','#7e7d7b','ore:#2ad167',3.4,'pick'],
+  ['Diamond ore','#7e7d7b','ore:#4ff2f7',3.6,'pick'],
+];
+
+const MAT = {};
+MAT_DEFS.forEach((d,i)=>{ MAT[d[0].toLowerCase().replace(/\s+/g,'_')] = i; });
+const GRASS=MAT.grass, DIRT=MAT.dirt, SAND=MAT.sand, PATH=MAT.path, LEAF=MAT.leaves, TRUNK=MAT.oak_wood;
+const GLASS=MAT.glass, TGLASS=MAT.tinted_glass, ICE=MAT.ice, BEDROCK=MAT.bedrock, STONE=MAT.stone, DEEPSLATE=MAT.deepslate;
+const isTransparent = m => !!MAT_DEFS[m]?.[5];
+const isOre = m => m >= MAT.coal_ore;
+
+/* Build 8x8 Atlas (512x512, 64px per tile) */
+const GRID = 8, TILE = 64;
+const atlas = document.createElement('canvas');
+atlas.width = atlas.height = GRID * TILE;
+const actx = atlas.getContext('2d');
+const swatchCache = [];
+
+(function buildAtlas(){
+  let rngS = 1337;
+  const rr = () => (rngS = (rngS * 16807) % 2147483647) / 2147483647;
+  MAT_DEFS.forEach((def, i) => {
+    const [, col, pat] = def;
+    const ox = (i % GRID) * TILE, oy = (i >> 3) * TILE;
+    const rect = (x,y,w,h,f) => { actx.fillStyle = f; actx.fillRect(ox+x, oy+y, w, h); };
+    rect(0, 0, TILE, TILE, col);
+
+    // Subtle organic grain
+    const count = pat === 'smooth' ? 90 : 220;
+    for (let k = 0; k < count; k++) {
+      rect(rr()*62|0, rr()*62|0, 2, 2, rr() < 0.5 ? 'rgba(0,0,0,0.09)' : 'rgba(255,255,255,0.09)');
+    }
+
+    if (pat === 'plank') {
+      for (let y = 0; y < 64; y += 16) {
+        rect(0, y, 64, 2, 'rgba(0,0,0,0.28)');
+        rect(((y*3+16)%60), y, 2, 16, 'rgba(0,0,0,0.22)');
+        rect((y*5)%38, y+7, 22, 1, 'rgba(0,0,0,0.14)');
+      }
+    } else if (pat === 'stone') {
+      for (let k = 0; k < 28; k++) rect(rr()*54|0, rr()*54|0, 8, 3, rr()<.5?'rgba(0,0,0,0.12)':'rgba(255,255,255,0.08)');
+    } else if (pat === 'cobble' || pat === 'mossy') {
+      for (let y = 0; y < 64; y += 16) {
+        rect(0, y, 64, 2, 'rgba(0,0,0,0.32)');
+        for (let x = (y%32?8:0); x < 64; x += 16) rect(x, y, 2, 16, 'rgba(0,0,0,0.28)');
+      }
+      if (pat === 'mossy') for (let k = 0; k < 18; k++) rect(rr()*56|0, rr()*56|0, 6, 6, 'rgba(62,130,45,0.55)');
+    } else if (pat === 'brick') {
+      for (let y = 0; y < 64; y += 16) {
+        rect(0, y, 64, 3, '#cfc7b8');
+        for (let x = (y%32?16:0); x < 64; x += 32) rect(x, y, 3, 16, '#cfc7b8');
+      }
+    } else if (pat === 'sandstone') {
+      for (let y = 0; y < 64; y += 8) rect(0, y, 64, 2, rr()<.5?'rgba(0,0,0,0.08)':'rgba(255,255,255,0.12)');
+    } else if (pat === 'border' || pat === 'metal') {
+      rect(0,0,64,3,'rgba(255,255,255,0.45)'); rect(0,61,64,3,'rgba(0,0,0,0.28)');
+      rect(0,0,3,64,'rgba(255,255,255,0.35)'); rect(61,0,3,64,'rgba(0,0,0,0.28)');
+      rect(8,8,48,48,'rgba(255,255,255,0.06)');
+    } else if (pat === 'pillar') {
+      for (let x = 0; x < 64; x += 12) rect(x, 0, 3, 64, 'rgba(0,0,0,0.15)');
+      rect(0,0,64,4,'rgba(255,255,255,0.25)'); rect(0,60,64,4,'rgba(0,0,0,0.2)');
+    } else if (pat === 'marble') {
+      for (let k = 0; k < 10; k++) {
+        let px = rr()*64, py = rr()*64;
+        for (let s = 0; s < 16; s++) {
+          rect(px|0, py|0, 3, 2, 'rgba(130,140,150,0.22)');
+          px += 2 + rr()*2; py += rr()*2 - 0.5;
+        }
+      }
+    } else if (pat === 'speckle') {
+      for (let k = 0; k < 80; k++) rect(rr()*60|0, rr()*60|0, 3, 3, rr()<.5?'rgba(0,0,0,0.2)':'rgba(255,255,255,0.2)');
+    } else if (pat === 'obsidian') {
+      for (let k = 0; k < 50; k++) rect(rr()*58|0, rr()*58|0, 4, 4, rr()<.4?'#4c2d73':'#0e0914');
+    } else if (pat === 'bedrock') {
+      for (let k = 0; k < 100; k++) rect(rr()*58|0, rr()*58|0, 6, 6, rr()<.5?'#111':'#555');
+    } else if (pat === 'glass') {
+      rect(0,0,64,4,'rgba(255,255,255,0.85)'); rect(0,60,64,4,'rgba(255,255,255,0.85)');
+      rect(0,0,4,64,'rgba(255,255,255,0.85)'); rect(60,0,4,64,'rgba(255,255,255,0.85)');
+      for (let k = 0; k < 14; k++) rect(12+k, 32-k, 3, 3, 'rgba(255,255,255,0.7)');
+    } else if (pat === 'glow' || pat === 'lantern') {
+      rect(0,0,64,6,'rgba(0,0,0,0.18)'); rect(0,58,64,6,'rgba(0,0,0,0.18)');
+      rect(0,0,6,64,'rgba(0,0,0,0.18)'); rect(58,0,6,64,'rgba(0,0,0,0.18)');
+      rect(14,14,36,36,'rgba(255,255,255,0.45)');
+    } else if (pat === 'ice') {
+      for (let k = 0; k < 12; k++) rect(rr()*52|0, rr()*52|0, 12, 2, 'rgba(255,255,255,0.45)');
+    } else if (pat === 'wool') {
+      for (let y = 0; y < 64; y += 8) for (let x = 0; x < 64; x += 8)
+        rect(x, y, 6, 6, (x+y)%16?'rgba(0,0,0,0.04)':'rgba(255,255,255,0.06)');
+    } else if (pat === 'leaf') {
+      for (let k = 0; k < 60; k++) rect(rr()*58|0, rr()*58|0, 6, 6, rr()<.5?'rgba(20,60,15,0.35)':'rgba(120,210,80,0.28)');
+    } else if (pat === 'grass') {
+      for (let k = 0; k < 60; k++) rect(rr()*60|0, rr()*60|0, 3, 4, rr()<.5?'#438a28':'#72c94c');
+    } else if (pat.startsWith('ore:')) {
+      const oreCol = pat.split(':')[1];
+      for (let k = 0; k < 14; k++) {
+        rect(6 + (rr()*48|0), 6 + (rr()*48|0), 6, 5, oreCol);
+        rect(8 + (rr()*46|0), 7 + (rr()*46|0), 2, 2, 'rgba(255,255,255,0.5)');
+      }
+    }
+
+    // Create thumbnail canvas dataURL once
+    const tc = document.createElement('canvas'); tc.width = tc.height = 32;
+    tc.getContext('2d').drawImage(atlas, ox, oy, TILE, TILE, 0, 0, 32, 32);
+    swatchCache.push(tc);
+  });
+})();
+
+/* ==================== TOOLS ==================== */
+const TOOLS = [
+  { name: 'Hand', kind: 'none', speed: 1.0 },
+  { name: 'Wooden Pickaxe', kind: 'pick', speed: 1.8 },
+  { name: 'Stone Pickaxe', kind: 'pick', speed: 2.8 },
+  { name: 'Iron Pickaxe', kind: 'pick', speed: 4.2 },
+  { name: 'Gold Pickaxe', kind: 'pick', speed: 5.5 },
+  { name: 'Diamond Pickaxe', kind: 'pick', speed: 7.0 },
+  { name: 'Wooden Axe', kind: 'axe', speed: 1.8 },
+  { name: 'Stone Axe', kind: 'axe', speed: 2.8 },
+  { name: 'Iron Axe', kind: 'axe', speed: 4.2 },
+  { name: 'Diamond Axe', kind: 'axe', speed: 6.5 },
+  { name: 'Wooden Shovel', kind: 'shovel', speed: 1.8 },
+  { name: 'Stone Shovel', kind: 'shovel', speed: 2.8 },
+  { name: 'Iron Shovel', kind: 'shovel', speed: 4.2 },
+  { name: 'Diamond Shovel', kind: 'shovel', speed: 6.5 },
+];
+
+/* ==================== SHAPES ==================== */
+const B = (a,b,c,d,e,f) => [a,b,c,d,e,f];
+const SHAPES = [
+  ['Block',  [B(0,0,0,1,1,1)]],
+  ['Slab',   [B(0,0,0,1,.5,1)]],
+  ['Wall',   [B(0,0,0,1,1,.2)]],
+  ['Pillar', [B(.32,0,.32,.68,1,.68)]],
+  ['Beam',   [B(0,.7,.35,1,1,.65)]],
+  ['Stairs', [B(0,0,0,1,.5,1), B(0,.5,0,1,1,.5)]],
+  ['Roof',   [0,1,2,3].map(i=>B(0,i/4,0,1,(i+1)/4,1-i/4))],
+  ['Window', [B(0,0,0,1,.2,.2), B(0,.8,0,1,1,.2), B(0,.2,0,.15,.8,.2), B(.85,.2,0,1,.8,.2), B(.47,.2,.05,.53,.8,.15), B(.15,.47,.05,.85,.53,.15)]],
+  ['Door',   [B(0,0,0,1,1,.16)]],
+  ['Fence',  [B(.05,0,.4,.2,.85,.6), B(.8,0,.4,.95,.85,.6), B(0,.56,.45,1,.69,.55), B(0,.24,.45,1,.37,.55)]]
+];
+const DOOR = 8, ROOF = 6;
+function turn(b, r) { for (let i = 0; i < r; i++) b = [1-b[5], b[1], b[0], 1-b[2], b[4], b[3]]; return b; }
+function boxes(p) {
+  let l = SHAPES[p.s][1];
+  if (p.s === DOOR) l = p.o ? [B(0,0,0,.16,1,1)] : l;
+  return l.map(b => turn(b, p.r));
+}
+
+/* ==================== WORLD (96x96 Island, Caves & 100-Block Deep) ==================== */
+const N = 96, MIN_Y = -96, MAX_Y = 48, SEA = 0;
+const key = (x,y,z) => x+','+y+','+z;
+const heights = Array.from({length: N}, () => new Int16Array(N));
+
+function hash3(x,y,z) {
+  let n = Math.imul(x,374761393) + Math.imul(y,668265263) + Math.imul(z,2147483647);
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+}
+// Hills & mountains
+const peaks = [
+  [22,22,14,10], [72,20,13,9], [74,72,16,12], [18,74,12,7], [48,48,10,5]
+];
+for (let x = 0; x < N; x++) for (let z = 0; z < N; z++) {
+  const dx = x - N/2, dz = z - N/2;
+  const dist = Math.hypot(dx, dz) + Math.sin(x*0.18)*3.5 + Math.cos(z*0.16)*3.5;
+  let h = dist > 45 ? -2 : dist > 40 ? 1 : 2 + Math.round(Math.sin(x*0.12)*Math.cos(z*0.12)*1.5);
+  // River cutting gently across
+  const river = Math.abs(z - (N/2 + Math.sin(x*0.09)*10));
+  if (river < 3.2 && dist < 44) h = Math.min(h, -1);
+  if (h >= 2) {
+    for (const [px,pz,pr,pu] of peaks) {
+      const pd = Math.hypot(x-px, z-pz);
+      if (pd < pr) h = Math.max(h, 2 + Math.round(pu * (1 - pd/pr)));
+    }
+  }
+  heights[x][z] = h;
+}
+
+const isPath = (x,z) => (Math.abs(z-48-Math.round(Math.sin(x/10)*4))<2 || Math.abs(x-48-Math.round(Math.sin(z/11)*4))<2) && heights[x][z] >= 2;
+
+/* Player modifications: mined natural blocks + built blocks */
+const mined = new Set();     // natural blocks removed (including underground!)
+const built = new Map();     // placed blocks/shapes
+const nature = new Map();    // trees on surface
+
+// Trees (Oak, Birch, Spruce, Cherry)
+let seed = 42;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+for (let i = 0; i < 120; i++) {
+  const x = 6 + (rnd() * (N-12) | 0), z = 6 + (rnd() * (N-12) | 0);
+  const h = heights[x][z];
+  if (h < 2 || h > 9 || isPath(x,z) || Math.hypot(x-48, z-48) < 10) continue;
+  const kind = rnd();
+  const trunkM = kind < 0.45 ? MAT.oak_wood : kind < 0.7 ? MAT.birch_wood : kind < 0.88 ? MAT.spruce_wood : MAT.cherry_wood;
+  const leafM = kind > 0.88 ? MAT.cherry_wood : MAT.leaves;
+  const tall = 4 + (rnd() * 3 | 0);
+  for (let y = 1; y <= tall; y++) nature.set(key(x, h+y, z), trunkM);
+  for (let dy = -1; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
+    if (Math.abs(dx)+Math.abs(dz)+Math.abs(dy) < 4) {
+      const k = key(x+dx, h+tall+dy, z+dz);
+      if (!nature.has(k)) nature.set(k, leafM);
+    }
+  }
+}
+
+/* Deterministic underground block lookup (caves + ores + deepslate + bedrock) */
+function isCave(x, y, z) {
+  if (y <= MIN_Y + 1 || y >= heights[x][z] - 2) return false;
+  const n = Math.sin(x*0.21 + y*0.19) * Math.cos(z*0.21 - y*0.14) + Math.sin((x+z)*0.11 + y*0.23)*0.5;
+  return n > 0.92;
+}
+function naturalMat(x, y, z) {
+  if (x < 0 || z < 0 || x >= N || z >= N || y < MIN_Y) return -1;
+  const k = key(x,y,z);
+  if (mined.has(k)) return -1;
+  if (nature.has(k)) return nature.get(k);
+  const h = heights[x][z];
+  if (y > h) return -1;
+  if (y === MIN_Y) return BEDROCK;
+  if (isCave(x, y, z)) return -1;
+  if (y === h) {
+    if (h < 1) return SAND;
+    if (h >= 11) return MAT.snow_block;
+    if (isPath(x,z)) return PATH;
+    return GRASS;
+  }
+  if (y > h - 3) return h < 1 ? SAND : DIRT;
+  // Underground ores
+  const r = hash3(x, y, z);
+  if (y < -45 && r > 0.985) return MAT.diamond_ore;
+  if (y < -30 && r > 0.982) return MAT.emerald_ore;
+  if (y < -20 && r > 0.974) return MAT.redstone_ore;
+  if (y < -15 && r > 0.972) return MAT.lapis_ore;
+  if (y < -10 && r > 0.968) return MAT.gold_ore;
+  if (y < 0   && r > 0.955) return MAT.iron_ore;
+  if (y < 5   && r > 0.950) return MAT.copper_ore;
+  if (r > 0.935) return MAT.coal_ore;
+  return y < -32 ? DEEPSLATE : STONE;
+}
+
+const FULL = [B(0,0,0,1,1,1)];
+function cell(x,y,z) {
+  if (x < 0 || z < 0 || x >= N || z >= N || y < MIN_Y || y > MAX_Y) return null;
+  const p = built.get(key(x,y,z));
+  if (p) return boxes(p);
+  const nm = naturalMat(x,y,z);
+  return nm >= 0 ? FULL : null;
+}
+
+/* Inventory & Hotbar */
+const inv = new Int32Array(MAT_DEFS.length);
+MAT_DEFS.forEach((_, i) => inv[i] = 99);
+const hotbar = [MAT.oak_wood, MAT.birch_wood, MAT.stone, MAT.cobblestone, MAT.bricks, MAT.glass, MAT.quartz, MAT.gold_block, MAT.diamond_block, MAT.glowstone];
+
+/* Save / Load */
+function saveWorld(auto=true) {
+  try {
+    const data = { built: [...built], mined: [...mined], inv: [...inv], player: [P.x,P.y,P.z,P.yaw,P.pitch] };
+    localStorage.timberIsle2 = JSON.stringify(data);
+    if (!auto) toast('World saved locally!');
+  } catch (e) {}
+}
+let saveT;
+function scheduleSave() { clearTimeout(saveT); saveT = setTimeout(() => saveWorld(true), 400); }
+function loadData(data) {
+  if (!data) return;
+  built.clear(); mined.clear();
+  if (Array.isArray(data.built)) for (const [k,p] of data.built) if (SHAPES[p.s] && MAT_DEFS[p.m]) built.set(k,p);
+  if (Array.isArray(data.mined)) for (const k of data.mined) mined.add(k);
+  if (Array.isArray(data.inv)) data.inv.forEach((v,i) => { if (i < inv.length) inv[i] = v; });
+  if (Array.isArray(data.player)) { [P.x,P.y,P.z,P.yaw,P.pitch] = data.player; }
+  rebuildWorld(); rebuildBuilds(); refreshHotbar();
+}
+
+/* ==================== MESH BUILDING ==================== */
+const FACES = [
+  [[1,0,0],  0.80, [[1,0,1],[1,0,0],[1,1,0],[1,1,1]]],
+  [[-1,0,0], 0.68, [[0,0,0],[0,0,1],[0,1,1],[0,1,0]]],
+  [[0,1,0],  1.00, [[0,1,1],[1,1,1],[1,1,0],[0,1,0]]],
+  [[0,-1,0], 0.48, [[0,0,0],[1,0,0],[1,0,1],[0,0,1]]],
+  [[0,0,1],  0.88, [[0,0,1],[1,0,1],[1,1,1],[0,1,1]]],
+  [[0,0,-1], 0.62, [[1,0,0],[0,0,0],[0,1,0],[1,1,0]]],
+];
+function vert(a, p, t, light, u, v) {
+  const col = t % GRID, row = t >> 3, e = 0.015;
+  a.push(p[0], p[1], p[2], (col+e+u*(1-2*e))/GRID, (row+e+(1-v)*(1-2*e))/GRID, light);
+}
+function quad(a, pts, t, light, uv) {
+  for (const i of [0,1,2,0,2,3]) vert(a, pts[i], t, light, uv[i][0], uv[i][1]);
+}
+function addBox(a, x, y, z, b, t, skip) {
+  for (let f = 0; f < 6; f++) {
+    const [n, l, cs] = FACES[f];
+    if (skip && skip(n)) continue;
+    const pts = cs.map(c => [x+b[c[0]*3], y+b[1+c[1]*3], z+b[2+c[2]*3]]);
+    const uv = cs.map(c => { const q = [b[c[0]*3], b[1+c[1]*3], b[2+c[2]*3]]; return n[0]?[q[2],q[1]]:n[1]?[q[0],q[2]]:[q[0],q[1]]; });
+    quad(a, pts, t, l, uv);
+  }
+}
+function addWedge(a, x, y, z, r, t) {
+  const P = (px,py,pz) => { let X=px, Z=pz; for (let i=0;i<r;i++) [X,Z]=[1-Z,X]; return [x+X, y+py, z+Z]; };
+  const S = [[0,0],[1,0],[1,1],[0,1]];
+  quad(a, [P(0,0,1),P(1,0,1),P(1,1,0),P(0,1,0)], t, 0.95, S);
+  quad(a, [P(1,0,0),P(0,0,0),P(0,1,0),P(1,1,0)], t, 0.65, S);
+  quad(a, [P(0,0,0),P(1,0,0),P(1,0,1),P(0,0,1)], t, 0.50, S);
+  vert(a,P(0,0,0),t,.75,0,0); vert(a,P(0,0,1),t,.75,1,0); vert(a,P(0,1,0),t,.75,0,1);
+  vert(a,P(1,0,1),t,.80,0,0); vert(a,P(1,0,0),t,.80,1,0); vert(a,P(1,1,0),t,.80,1,1);
+}
+function addPiece(a, x, y, z, p) {
+  if (p.s === ROOF) addWedge(a, x, y, z, p.r, p.m);
+  else for (const b of boxes(p)) addBox(a, x, y, z, b, p.m);
+}
+function upload(buf, a) {
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf.b);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(a), gl.STATIC_DRAW);
+  buf.n = a.length / 6;
+}
+const mk = () => ({ b: gl.createBuffer(), n: 0 });
+const landBuf = mk(), solidBuf = mk(), glassBuf = mk(), waterBuf = mk(), ghostBuf = mk(), mountainBuf = mk();
+
+function rebuildWorld() {
+  const a = [];
+  // Surface terrain + exposed sides
+  for (let x = 0; x < N; x++) for (let z = 0; z < N; z++) {
+    const h = heights[x][z];
+    const startY = Math.max(MIN_Y, h - 5);
+    for (let y = h; y >= startY; y--) {
+      const m = naturalMat(x,y,z);
+      if (m < 0) continue;
+      addBox(a, x, y, z, FULL[0], m, n => naturalMat(x+n[0], y+n[1], z+n[2]) >= 0);
+    }
+  }
+  // Exposed blocks around every mined block (for seamless deep underground mining!)
+  const checked = new Set();
+  for (const mkKey of mined) {
+    const [mx,my,mz] = mkKey.split(',').map(Number);
+    for (const [dx,dy,dz] of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]) {
+      const nx=mx+dx, ny=my+dy, nz=mz+dz, nk=key(nx,ny,nz);
+      if (checked.has(nk) || ny >= heights[nx]?.[nz] - 5) continue;
+      checked.add(nk);
+      const m = naturalMat(nx,ny,nz);
+      if (m >= 0) addBox(a, nx, ny, nz, FULL[0], m, n => naturalMat(nx+n[0], ny+n[1], nz+n[2]) >= 0);
+    }
+  }
+  // Trees
+  for (const [k, m] of nature) {
+    if (mined.has(k)) continue;
+    const [x,y,z] = k.split(',').map(Number);
+    addBox(a, x, y, z, FULL[0], m, n => naturalMat(x+n[0], y+n[1], z+n[2]) >= 0);
+  }
+  upload(landBuf, a);
+}
+function rebuildBuilds() {
+  const a = [], g = [];
+  for (const [k, p] of built) {
+    const [x,y,z] = k.split(',').map(Number);
+    addPiece(isTransparent(p.m) ? g : a, x, y, z, p);
+  }
+  upload(solidBuf, a); upload(glassBuf, g);
+}
+// Animated water plane
+(function buildWater(){
+  const w = [], step = 16, min = -160, max = N + 160;
+  for (let x = min; x < max; x += step) for (let z = min; z < max; z += step) {
+    quad(w, [[x, SEA+0.35, z+step],[x+step, SEA+0.35, z+step],[x+step, SEA+0.35, z],[x, SEA+0.35, z]], MAT.ice, 0.9, [[0,0],[1,0],[1,1],[0,1]]);
+  }
+  upload(waterBuf, w);
+  // Distant mountain ring
+  const m = [], rad = 185, segs = 28;
+  for (let i = 0; i < segs; i++) {
+    const a1 = (i/segs)*Math.PI*2, a2 = ((i+1)/segs)*Math.PI*2;
+    const h1 = 18 + Math.sin(i*1.7)*14 + Math.cos(i*0.9)*10;
+    const h2 = 18 + Math.sin((i+1)*1.7)*14 + Math.cos((i+1)*0.9)*10;
+    const x1 = N/2+Math.cos(a1)*rad, z1 = N/2+Math.sin(a1)*rad;
+    const x2 = N/2+Math.cos(a2)*rad, z2 = N/2+Math.sin(a2)*rad;
+    quad(m, [[x1,-4,z1],[x2,-4,z2],[x2,h2,z2],[x1,h1,z1]], MAT.deepslate, 0.72, [[0,0],[1,0],[1,1],[0,1]]);
+  }
+  upload(mountainBuf, m);
+})();
+
+/* ==================== SHADERS ==================== */
+function sh(type, src) {
+  const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+const prog = gl.createProgram();
+gl.attachShader(prog, sh(gl.VERTEX_SHADER, `
+  attribute vec3 p; attribute vec2 t; attribute float l;
+  uniform mat4 m; uniform vec3 eye; uniform float time, wave;
+  varying vec2 v; varying float k, f;
+  void main(){
+    vec3 pos = p;
+    if (wave > 0.5) pos.y += sin(p.x*0.35 + time*1.9)*0.12 + cos(p.z*0.35 + time*1.5)*0.10;
+    gl_Position = m * vec4(pos, 1.0);
+    v = t; k = l;
+    f = clamp((distance(pos.xz, eye.xz) - 48.0) / 115.0, 0.0, 1.0);
+  }
+`));
+gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, `
+  precision mediump float;
+  uniform sampler2D s; uniform float al, sun; uniform vec3 fog;
+  varying vec2 v; varying float k, f;
+  void main(){
+    vec4 c = texture2D(s, v);
+    vec3 col = c.rgb * k * sun;
+    gl_FragColor = vec4(mix(col, fog, f), al);
+  }
+`));
+gl.linkProgram(prog); gl.useProgram(prog);
+const loc = n => gl.getAttribLocation(prog, n);
+const aP=loc('p'), aT=loc('t'), aL=loc('l');
+const uM=gl.getUniformLocation(prog,'m'), uE=gl.getUniformLocation(prog,'eye'),
+      uA=gl.getUniformLocation(prog,'al'), uFog=gl.getUniformLocation(prog,'fog'),
+      uSun=gl.getUniformLocation(prog,'sun'), uTime=gl.getUniformLocation(prog,'time'),
+      uWave=gl.getUniformLocation(prog,'wave');
+[aP,aT,aL].forEach(a => gl.enableVertexAttribArray(a));
+
+gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlas);
+for (const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.NEAREST],[gl.TEXTURE_MAG_FILTER,gl.NEAREST],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]]) {
+  gl.texParameteri(gl.TEXTURE_2D, k, v);
+}
+function draw(buf, alpha, wave=0) {
+  if (!buf.n) return;
+  gl.uniform1f(uWave, wave);
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf.b);
+  gl.vertexAttribPointer(aP, 3, gl.FLOAT, false, 24, 0);
+  gl.vertexAttribPointer(aT, 2, gl.FLOAT, false, 24, 12);
+  gl.vertexAttribPointer(aL, 1, gl.FLOAT, false, 24, 20);
+  gl.uniform1f(uA, alpha);
+  gl.drawArrays(gl.TRIANGLES, 0, buf.n);
+}
+
+/* ==================== PARTICLES ==================== */
+const particles = [];
+const partBuf = mk();
+function spawnParticles(x, y, z, mat) {
+  for (let i = 0; i < 8; i++) {
+    particles.push({
+      x: x + 0.2 + Math.random()*0.6, y: y + 0.2 + Math.random()*0.6, z: z + 0.2 + Math.random()*0.6,
+      vx: (Math.random()-0.5)*3, vy: 1.5 + Math.random()*2.5, vz: (Math.random()-0.5)*3,
+      life: 0.45 + Math.random()*0.25, m: mat
+    });
+  }
+}
+function updateParticles(dt) {
+  const a = [];
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.life -= dt; if (p.life <= 0) { particles.splice(i,1); continue; }
+    p.vy -= 12 * dt; p.x += p.vx*dt; p.y += p.vy*dt; p.z += p.vz*dt;
+    addBox(a, p.x, p.y, p.z, B(-0.08,-0.08,-0.08,0.08,0.08,0.08), p.m);
+  }
+  upload(partBuf, a);
+}
+
+/* ==================== PLAYER & CONTROLS ==================== */
+const P = { x: 48.5, y: 6, z: 54.5, yaw: 0, pitch: -0.18, vy: 0, fly: false, ground: false };
+const keys = {}, joy = { x:0, y:0, id:null };
+let shape = 0, mat = 0, rot = 0, toolIdx = 0, creative = true, slotIdx = 0;
+let touchUp = false, touchDown = false, playing = false, stepTimer = 0;
+let mining = false, mineTarget = null, mineProg = 0;
+
+function blocked(x, y, z) {
+  const r = 0.26, H = 1.6;
+  if (x < r || z < r || x > N-r || z > N-r) return true;
+  for (let cx = Math.floor(x-r); cx <= Math.floor(x+r); cx++)
+    for (let cz = Math.floor(z-r); cz <= Math.floor(z+r); cz++)
+      for (let cy = Math.floor(y); cy <= Math.floor(y+H); cy++) {
+        const l = cell(cx,cy,cz); if (!l) continue;
+        for (const b of l)
+          if (x+r>cx+b[0] && x-r<cx+b[3] && y+H>cy+b[1]+.001 && y<cy+b[4]-.001 && z+r>cz+b[2] && z-r<cz+b[5]) return true;
+      }
+  return false;
+}
+function slide(dx, dz) {
+  if (!dx && !dz) return;
+  if (!blocked(P.x+dx, P.y, P.z+dz)) { P.x+=dx; P.z+=dz; return; }
+  if (P.ground) for (let s=0.14; s<=0.56; s+=0.14) if (!blocked(P.x+dx, P.y+s, P.z+dz)) { P.x+=dx; P.z+=dz; P.y+=s; return; }
+}
+function updatePlayer(dt) {
+  let f = (keys.KeyW||keys.ArrowUp?1:0) - (keys.KeyS||keys.ArrowDown?1:0) - joy.y;
+  let s = (keys.KeyD?1:0) - (keys.KeyA?1:0) + joy.x;
+  if (keys.ArrowLeft) P.yaw -= 2*dt; if (keys.ArrowRight) P.yaw += 2*dt;
+  const len = Math.hypot(f, s); if (len > 1) { f/=len; s/=len; }
+  const spd = (P.fly ? 10 : 5.2) * dt;
+  const sn = Math.sin(P.yaw), cs = Math.cos(P.yaw);
+  slide((sn*f + cs*s)*spd, 0);
+  slide(0, (-cs*f + sn*s)*spd);
+
+  // Footsteps
+  if (!P.fly && P.ground && len > 0.1) {
+    stepTimer -= dt;
+    if (stepTimer <= 0) {
+      stepTimer = 0.34;
+      const below = naturalMat(Math.floor(P.x), Math.floor(P.y-0.2), Math.floor(P.z));
+      if (below === GRASS || below === DIRT || below === SAND) sfx.stepGrass();
+      else if (below >= MAT.oak_wood && below <= MAT.cherry_wood) sfx.stepWood();
+      else sfx.stepStone();
+    }
+  }
+  const up = keys.Space || touchUp, dn = keys.ShiftLeft || touchDown;
+  if (P.fly) P.vy = ((up?1:0) - (dn?1:0)) * 7.5;
+  else {
+    if (up && P.ground) { P.vy = 7.4; sfx.jump(); }
+    P.vy = Math.max(P.vy - 20*dt, -16);
+  }
+  const ny = P.y + P.vy*dt;
+  if (ny < MAX_Y+8 && ny > MIN_Y && !blocked(P.x, ny, P.z)) { P.y = ny; P.ground = false; }
+  else { P.ground = P.vy < 0; P.vy = 0; }
+
+  $('coords').textContent = `X:${Math.floor(P.x)} Y:${Math.floor(P.y)} Z:${Math.floor(P.z)}`;
+}
+
+/* ==================== RAYCAST & BUILDING / MINING ==================== */
+function rayBox(o, d, b, x, y, z) {
+  let near=-1e9, far=1e9, n; const c=[x,y,z];
+  for (let i=0; i<3; i++) {
+    const lo=c[i]+b[i], hi=c[i]+b[i+3];
+    if (!d[i]) { if (o[i]<lo||o[i]>hi) return; continue; }
+    let a=(lo-o[i])/d[i], z2=(hi-o[i])/d[i]; if (a>z2) [a,z2]=[z2,a];
+    if (a>near) { near=a; n=[0,0,0]; n[i]=d[i]>0?-1:1; }
+    if (z2<far) far=z2;
+  }
+  return near<=far && near>0 ? { t:near, n } : undefined;
+}
+const eye = () => [P.x, P.y+1.45, P.z];
+const dir = () => [Math.sin(P.yaw)*Math.cos(P.pitch), Math.sin(P.pitch), -Math.cos(P.yaw)*Math.cos(P.pitch)];
+function aim() {
+  const o=eye(), d=dir(), c=o.map(Math.floor), st=d.map(Math.sign), td=d.map(v=>Math.abs(1/v));
+  const tm=d.map((v,i)=>v>0?(c[i]+1-o[i])*td[i]:(o[i]-c[i])*td[i]);
+  for (let i=0; i<60; i++) {
+    const l = cell(c[0],c[1],c[2]);
+    if (l) {
+      let best;
+      for (const b of l) { const h = rayBox(o,d,b,...c); if (h && (!best || h.t<best.t)) best = h; }
+      if (best && best.t < 9) return { c:[...c], n:best.n, t:best.t };
+    }
+    const a = tm[0]<tm[1]?(tm[0]<tm[2]?0:2):(tm[1]<tm[2]?1:2);
+    if (tm[a] > 9) return null;
+    tm[a] += td[a]; c[a] += st[a];
+  }
+  return null;
+}
+function target() {
+  const h = aim(); if (!h) return null;
+  const c = h.c.map((v,i)=>v+h.n[i]);
+  return c[0]>=0 && c[2]>=0 && c[0]<N && c[2]<N && c[1]>=MIN_Y && c[1]<=MAX_Y && !cell(...c) ? c : null;
+}
+const facing = () => ((Math.round(P.yaw/(Math.PI/2))%4+4)%4 + rot) % 4;
+
+function place() {
+  const h = aim(); if (!h) return;
+  const hp = built.get(key(...h.c));
+  if (hp && hp.s === DOOR) {
+    hp.o = hp.o ? 0 : 1;
+    for (const dy of [-1,1]) {
+      const q = built.get(key(h.c[0], h.c[1]+dy, h.c[2]));
+      if (q && q.s === DOOR && q.h !== hp.h) q.o = hp.o;
+    }
+    sfx.place(); rebuildBuilds(); scheduleSave(); return;
+  }
+  const c = target(); if (!c) return;
+  if (!creative && inv[mat] <= 0) { toast('Out of ' + MAT_DEFS[mat][0] + '!'); return; }
+  const set = (y, p) => built.set(key(c[0], y, c[2]), p);
+  set(c[1], { s:shape, m:mat, r:facing(), h:0, o:0 });
+  if (blocked(P.x, P.y, P.z)) { built.delete(key(...c)); return; }
+  if (shape === DOOR && c[1]+1 <= MAX_Y && !cell(c[0], c[1]+1, c[2])) {
+    set(c[1]+1, { s:DOOR, m:mat, r:facing(), h:1, o:0 });
+  }
+  if (!creative) { inv[mat] = Math.max(0, inv[mat]-1); refreshHotbar(); }
+  sfx.place(); rebuildBuilds(); scheduleSave();
+}
+
+function finishBreak(c) {
+  const k = key(...c), bp = built.get(k);
+  if (bp) {
+    built.delete(k);
+    if (bp.s === DOOR) {
+      const k2 = key(c[0], c[1]+(bp.h?-1:1), c[2]);
+      const q = built.get(k2); if (q && q.s === DOOR && q.h !== bp.h) built.delete(k2);
+    }
+    inv[bp.m]++; spawnParticles(c[0], c[1], c[2], bp.m);
+    sfx.break(); rebuildBuilds(); refreshHotbar(); scheduleSave(); return;
+  }
+  const nm = naturalMat(...c);
+  if (nm < 0 || nm === BEDROCK) return;
+  mined.add(k);
+  inv[nm]++; spawnParticles(c[0], c[1], c[2], nm);
+  if (isOre(nm)) { sfx.mineOre(); toast('+1 ' + MAT_DEFS[nm][0]); }
+  else { sfx.break(); }
+  sfx.collect();
+  rebuildWorld(); refreshHotbar(); scheduleSave();
+}
+
+function updateMining(dt) {
+  if (!mining || !playing) { $('mineBar').style.display = 'none'; mineProg = 0; return; }
+  const h = aim(); if (!h) { $('mineBar').style.display = 'none'; mineProg = 0; return; }
+  const k = key(...h.c);
+  if (creative) { finishBreak(h.c); mining = false; return; }
+  if (mineTarget !== k) { mineTarget = k; mineProg = 0; }
+  const bp = built.get(k);
+  const m = bp ? bp.m : naturalMat(...h.c);
+  if (m < 0 || m === BEDROCK) { $('mineBar').style.display = 'none'; return; }
+  const def = MAT_DEFS[m], tool = TOOLS[toolIdx];
+  const speed = tool.kind === def[4] ? tool.speed : 1.0;
+  const need = def[3] / speed;
+  mineProg += dt;
+  $('mineBar').style.display = 'block';
+  $('mineFill').style.width = Math.min(100, (mineProg/need)*100) + '%';
+  if (mineProg >= need) { finishBreak(h.c); mineProg = 0; $('mineBar').style.display = 'none'; }
+}
+
+/* ==================== UI & MENUS ==================== */
+let toastT;
+function toast(msg) {
+  const el = $('toast'); el.textContent = msg; el.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 1800);
+}
+function refreshHotbar() {
+  const hb = $('hotbar'); hb.innerHTML = '';
+  hotbar.forEach((m, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'slot' + (i === slotIdx ? ' on' : '');
+    const sc = swatchCache[m].cloneNode(true);
+    btn.appendChild(sc);
+    const num = document.createElement('span'); num.className = 'num'; num.textContent = (i+1)%10; btn.appendChild(num);
+    const qty = document.createElement('span'); qty.className = 'qty'; qty.textContent = creative ? '∞' : inv[m]; btn.appendChild(qty);
+    btn.onclick = () => { slotIdx = i; mat = m; sfx.select(); refreshHotbar(); };
+    hb.appendChild(btn);
+  });
+  $('selMatName').textContent = MAT_DEFS[mat][0] + (creative ? ' (∞)' : ` (${inv[mat]})`);
+  $('selShapeName').textContent = 'Shape: ' + SHAPES[shape][0];
+  $('selToolName').textContent = 'Tool: ' + TOOLS[toolIdx].name;
+}
+function buildShapeAndToolBars() {
+  const sb = $('shapes'); sb.innerHTML = '';
+  SHAPES.forEach((s, i) => {
+    const b = document.createElement('button'); b.className = 'chip' + (i===shape?' on':'');
+    b.textContent = s[0]; b.onclick = () => { shape = i; sfx.select(); buildShapeAndToolBars(); refreshHotbar(); };
+    sb.appendChild(b);
+  });
+  const tb = $('tools'); tb.innerHTML = '';
+  TOOLS.forEach((t, i) => {
+    const b = document.createElement('button'); b.className = 'chip' + (i===toolIdx?' on':'');
+    b.textContent = t.name; b.onclick = () => { toolIdx = i; sfx.select(); buildShapeAndToolBars(); refreshHotbar(); };
+    tb.appendChild(b);
+  });
+}
+function renderInventory(filter='') {
+  const grid = $('invGrid'); grid.innerHTML = '';
+  const f = filter.trim().toLowerCase();
+  MAT_DEFS.forEach((d, i) => {
+    if (f && !d[0].toLowerCase().includes(f)) return;
+    const item = document.createElement('div');
+    item.className = 'inv-item' + (i === mat ? ' on' : '');
+    item.appendChild(swatchCache[i].cloneNode(true));
+    const lbl = document.createElement('div'); lbl.className = 'label'; lbl.textContent = d[0]; item.appendChild(lbl);
+    const cnt = document.createElement('div'); cnt.className = 'cnt'; cnt.textContent = creative ? '∞' : inv[i]; item.appendChild(cnt);
+    item.onclick = () => {
+      mat = i; hotbar[slotIdx] = i; sfx.select();
+      refreshHotbar(); renderInventory($('invSearch').value);
+      toast('Selected: ' + d[0]);
+    };
+    grid.appendChild(item);
+  });
+}
+function toggleInv() {
+  const m = $('invModal');
+  const open = m.classList.contains('hidden');
+  m.classList.toggle('hidden');
+  sfx.inv();
+  if (open) {
+    playing = false;
+    if (document.pointerLockElement) document.exitPointerLock();
+    renderInventory($('invSearch').value);
+  } else {
+    playing = true;
+  }
+}
+function shuffleMaterial() {
+  const i = Math.floor(Math.random() * MAT_DEFS.length);
+  mat = i; hotbar[slotIdx] = i; sfx.select();
+  refreshHotbar(); toast('Shuffled: ' + MAT_DEFS[i][0]);
+  if (!$('invModal').classList.contains('hidden')) renderInventory($('invSearch').value);
+}
+
+/* Wire Buttons */
+$('fly').onclick = () => { P.fly = !P.fly; P.vy = 0; $('fly').textContent = `Fly: ${P.fly?'On':'Off'} (F)`; $('fly').classList.toggle('on', P.fly); sfx.select(); };
+$('modeBtn').onclick = () => { creative = !creative; $('modeBtn').textContent = creative?'Creative':'Mining'; $('modeBtn').classList.toggle('on', creative); refreshHotbar(); sfx.select(); };
+$('rot').onclick = () => { rot = (rot+1)%4; sfx.select(); toast('Rotation: ' + (rot*90) + '°'); };
+$('invBtn').onclick = toggleInv;
+$('invClose').onclick = toggleInv;
+$('invSearch').oninput = e => renderInventory(e.target.value);
+$('shuffleBtn').onclick = shuffleMaterial;
+$('invShuffle').onclick = shuffleMaterial;
+$('soundBtn').onclick = () => { soundOn = !soundOn; $('soundBtn').textContent = soundOn ? '🔊 Sound: On' : '🔇 Sound: Off'; };
+$('volSlider').oninput = e => volume = parseFloat(e.target.value);
+$('saveBtn').onclick = () => {
+  saveWorld(false);
+  const blob = new Blob([localStorage.timberIsle2||'{}'], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'timber-isle-save.json'; a.click();
+};
+$('loadBtn').onclick = () => $('loadFile').click();
+$('loadFile').onchange = e => {
+  const file = e.target.files[0]; if (!file) return;
+  const r = new FileReader();
+  r.onload = () => { try { loadData(JSON.parse(r.result)); toast('Save loaded!'); } catch { toast('Invalid save file'); } };
+  r.readAsText(file);
+};
+$('resetBtn').onclick = () => {
+  if (confirm('Reset your entire Timber Isle 2.0 world? This clears all buildings and mined tunnels.')) {
+    built.clear(); mined.clear(); MAT_DEFS.forEach((_,i)=>inv[i]=99);
+    localStorage.removeItem('timberIsle2');
+    rebuildWorld(); rebuildBuilds(); refreshHotbar(); toast('World reset!');
+  }
+};
+$('helpBtn').onclick = () => { $('help').classList.remove('hidden'); playing = false; if (document.pointerLockElement) document.exitPointerLock(); };
+$('go').onclick = () => { $('help').classList.add('hidden'); playing = true; ensureAudio(); document.activeElement.blur(); };
+
+/* Keyboard */
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  keys[e.code] = true;
+  if (e.code === 'KeyE') { toggleInv(); return; }
+  if (!playing) return;
+  if (e.code === 'Space') e.preventDefault();
+  if (e.repeat) return;
+  if (e.code === 'KeyF') $('fly').click();
+  if (e.code === 'KeyR') $('rot').click();
+  if (e.code === 'KeyQ') { mat = (mat+1)%MAT_DEFS.length; hotbar[slotIdx]=mat; sfx.select(); refreshHotbar(); }
+  if (e.code.startsWith('Digit')) {
+    slotIdx = (+e.code[5] + 9) % 10;
+    mat = hotbar[slotIdx]; sfx.select(); refreshHotbar();
+  }
+});
+addEventListener('keyup', e => keys[e.code] = false);
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; mining = false; });
+
+/* Pointer / Mouse */
+const look = (dx, dy, k) => { P.yaw += dx*k; P.pitch = Math.max(-1.5, Math.min(1.5, P.pitch - dy*k)); };
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  if (!playing) return;
+  ensureAudio();
+  if (e.pointerType === 'mouse') {
+    if (document.pointerLockElement === cv) {
+      if (e.button === 2) { mining = true; } else place();
+      return;
+    }
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0, btn: e.button };
+    if (e.button === 2) mining = true;
+    return;
+  }
+  if (e.clientX < innerWidth/2 && joy.id === null) { joy.id = e.pointerId; joy.ox = e.clientX; joy.oy = e.clientY; }
+  else if (!drag) drag = { id: e.pointerId, x: e.clientX, y: e.clientY, touch: true };
+});
+addEventListener('pointermove', e => {
+  if (document.pointerLockElement === cv) { look(e.movementX, e.movementY, 0.0024); return; }
+  if (e.pointerId === joy.id) {
+    joy.x = Math.max(-1, Math.min(1, (e.clientX - joy.ox)/45));
+    joy.y = Math.max(-1, Math.min(1, (e.clientY - joy.oy)/45));
+  }
+  if (drag && e.pointerId === drag.id) {
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    drag.moved += Math.abs(dx) + Math.abs(dy);
+    look(dx, dy, 0.0055); drag.x = e.clientX; drag.y = e.clientY;
+  }
+});
+function release(e) {
+  mining = false;
+  if (e.pointerId === joy.id) { joy.id = null; joy.x = joy.y = 0; }
+  if (drag && e.pointerId === drag.id) {
+    if (!drag.touch && drag.moved < 6 && e.type === 'pointerup' && drag.btn === 0) {
+      place();
+      try { const p = cv.requestPointerLock(); if (p && p.catch) p.catch(()=>{}); } catch {}
+    }
+    drag = null;
+  }
+}
+addEventListener('pointerup', release); addEventListener('pointercancel', release);
+addEventListener('contextmenu', e => e.preventDefault());
+function hold(id, down, end) {
+  const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); down(); });
+  if (end) for (const n of ['pointerup','pointercancel','pointerleave']) b.addEventListener(n, end);
+}
+hold('place', place);
+hold('break', () => { mining = true; }, () => { mining = false; });
+hold('jump', () => touchUp = true, () => touchUp = false);
+hold('down', () => touchDown = true, () => touchDown = false);
+if (matchMedia('(pointer:coarse)').matches) document.body.classList.add('touch');
+
+/* ==================== RENDER & DAY/NIGHT CYCLE ==================== */
+function resize() {
+  const s = Math.min(window.devicePixelRatio || 1, 1.5);
+  cv.width = Math.floor(innerWidth * s); cv.height = Math.floor(innerHeight * s);
+  gl.viewport(0, 0, cv.width, cv.height);
+}
+addEventListener('resize', resize); resize();
+
+function matrix() {
+  const e = eye(), f = dir(), a = cv.width / cv.height, t = 1 / Math.tan(0.62), n = 0.1, far = 380;
+  const cy = Math.cos(P.yaw), sy = Math.sin(P.yaw), r = [cy, 0, sy];
+  const u = [r[1]*f[2]-r[2]*f[1], r[2]*f[0]-r[0]*f[2], r[0]*f[1]-r[1]*f[0]];
+  const dot = v => v[0]*e[0] + v[1]*e[1] + v[2]*e[2];
+  const A = (far+n)/(n-far), C = 2*far*n/(n-far), m = [];
+  for (let i=0; i<3; i++) m.push(r[i]*t/a, u[i]*t, -f[i]*A, f[i]);
+  m.push(-dot(r)*t/a, -dot(u)*t, dot(f)*A+C, -dot(f));
+  return m;
+}
+
+gl.enable(gl.DEPTH_TEST);
+gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+let worldTime = 0.15; // 0..1 day/night cycle
+function render(nowSec) {
+  worldTime = (worldTime + 0.00018) % 1;
+  const sunAngle = worldTime * Math.PI * 2;
+  const daylight = Math.max(0.22, Math.min(1.0, Math.sin(sunAngle) * 0.7 + 0.65));
+  const skyR = 0.08 + 0.48 * daylight;
+  const skyG = 0.12 + 0.68 * daylight;
+  const skyB = 0.22 + 0.74 * daylight;
+  $('timeHud').textContent = daylight > 0.72 ? '☀ Day' : daylight > 0.45 ? '🌅 Dusk' : '🌙 Night';
+
+  gl.clearColor(skyR, skyG, skyB, 1);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.uniformMatrix4fv(uM, false, matrix());
+  gl.uniform3fv(uE, eye());
+  gl.uniform3f(uFog, skyR, skyG, skyB);
+  gl.uniform1f(uSun, daylight);
+  gl.uniform1f(uTime, nowSec);
+
+  draw(mountainBuf, 1, 0);
+  draw(landBuf, 1, 0);
+  draw(solidBuf, 1, 0);
+  draw(partBuf, 1, 0);
+
+  gl.enable(gl.BLEND); gl.depthMask(false);
+  draw(waterBuf, 0.70, 1);
+  draw(glassBuf, 0.52, 0);
+  const c = playing && target();
+  if (c) {
+    const a = []; addPiece(a, ...c, { s:shape, m:mat, r:facing(), h:0, o:0 });
+    upload(ghostBuf, a); draw(ghostBuf, 0.42, 0);
+  }
+  gl.depthMask(true); gl.disable(gl.BLEND);
+}
+
+/* Init */
+buildShapeAndToolBars();
+refreshHotbar();
+try { if (localStorage.timberIsle2) loadData(JSON.parse(localStorage.timberIsle2)); else { rebuildWorld(); rebuildBuilds(); } }
+catch { rebuildWorld(); rebuildBuilds(); }
+
+let last = 0;
+function loop(t) {
+  requestAnimationFrame(loop);
+  if (t - last < 15) return;
+  const dt = Math.min(0.05, (t - last) / 1000); last = t;
+  if (playing) { updatePlayer(dt); updateMining(dt); }
+  updateParticles(dt);
+  render(t / 1000);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
