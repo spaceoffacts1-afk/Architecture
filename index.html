@@ -548,6 +548,8 @@ function startGame(){if(playing)return;clearInterval(autoStartTimer);initAudio()
 $('go').onclick=startGame;
 $('skiphelp').onclick=startGame;
 function isTypingTarget(e){const t=e.target,a=document.activeElement;return $('multi').style.display==='flex'||[t,a].some(n=>!!n&&(n.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(n.tagName)))}
+$('room').addEventListener('keydown',e=>{e.stopPropagation();if(e.code==='Space')e.preventDefault()});
+$('room').addEventListener('keyup',e=>e.stopPropagation());
 document.addEventListener('keydown',e=>{const t=e.target,a=document.activeElement;const typing=$('multi').style.display!=='none'||[t,a].some(n=>!!n&&(n.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(n.tagName)));if(typing){e.stopImmediatePropagation();if(e.code==='Space')e.preventDefault()}},true);
 addEventListener('keydown',e=>{if(isTypingTarget(e))return;if(e.code==='KeyC'&&!e.repeat){sneak=!sneak;note(sneak?'Sneaking: on':'Sneaking: off')}});
 addEventListener('keydown',e=>{if(isTypingTarget(e)||!playing)return;
