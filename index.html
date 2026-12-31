@@ -74,7 +74,7 @@ body.touch .slot{width:36px;height:36px;padding:3px}
 <p><b>Laptop:</b> WASD move · drag (or captured mouse) to look · left-click place · right-click or X break<br>
 I inventory · 1-9 hotbar · Q shape · R rotate · F fly · Space up · Alt down while flying<br>hold Shift to run (or double-tap W) · C sneak/crouch · P or middle-click copy block · H home · Esc free cursor</p>
 <p><b>Phone:</b> left side move · right side look · use the on-screen buttons</p>
-<p>Place onto a door to open it. Break water with the bucket's source block to remove it.<br>Redstone: connect a lever to redstone dust, then connect the dust to a lamp or piston. Sticky pistons pull one block back when switched off; normal pistons do not.<br>You can dig as much as you want. Flowers don't count. Your builds save in this browser. Press C to sneak. Online 2-player mode needs an internet connection.</p>
+<p>Place onto a door to open it. Break water with the bucket's source block to remove it.<br>Redstone: connect a lever to redstone dust/repeaters, then connect it to a lamp or piston. Repeaters extend the wire path. Sticky pistons pull one block back when switched off. Observers pulse briefly when a neighboring block changes.<br>You can dig as much as you want. Flowers don't count. Your builds save in this browser. Press C to sneak. Online 2-player mode needs an internet connection.</p>
 <button id="go">START</button>
 </div>
 <script>
@@ -140,6 +140,8 @@ specialItem('Redstone lever',byName['Dark wood'].t,'lever');
 specialItem('Redstone lamp',byName['Red concrete'].t,'block').redstoneLamp=true;
 specialItem('Piston',byName['Polished stone'].t,'piston');
 specialItem('Sticky piston',byName['Leaves'].t,'stickyPiston');
+specialItem('Redstone repeater',byName['Red concrete'].t,'repeater');
+specialItem('Observer',byName['Polished stone'].t,'observer');
 /* world-only tiles */
 const FLAME=tile('','flame'),PATH=tile('#c2a878','rough'),PINK=tile('#ee9ca4','flat'),BEDROCK=tile('#444','cobble');
 const COAL=tile('#8c8c88','ore','#222'),IRONORE=tile('#8c8c88','ore','#d8a47c'),GOLDORE=tile('#8c8c88','ore','#f7cf2e'),DIAORE=tile('#8c8c88','ore','#4ce6e0');
@@ -161,7 +163,8 @@ function boxes(p){const it=byName[p.n];
   if(it.kind==='water')return FULL;
   if(it.kind==='dust')return[B(.08,.015,.08,.92,.055,.92)];
   if(it.kind==='lever')return[B(.35,0,.35,.65,.18,.65),B(.44,.16,.44,.56,.72,.56)];
-  if(it.kind==='piston'||it.kind==='stickyPiston')return FULL;
+  if(it.kind==='piston'||it.kind==='stickyPiston'||it.kind==='observer')return FULL;
+  if(it.kind==='repeater')return[B(.08,.02,.08,.92,.12,.92)];
   let l=SHAPES[p.s][1];if(p.s===DOOR&&p.o)l=[B(0,0,0,.16,1,1)];return l.map(b=>spin(b,p.r))}
 const passable=p=>{const k=byName[p.n].kind;return k!=='block'&&k!=='piston'&&k!=='stickyPiston'};
 
@@ -345,18 +348,17 @@ function reflow(){flows.clear();
       else if(l<3)for(const[a,c]of[[1,0],[-1,0],[0,1],[0,-1]])if(open(x+a,y,z+c))add(x+a,y,z+c,l+1)}}}
 function redstonePowered(x,y,z){
   const dirs=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]],target=key(x,y,z);
-  for(const[k,p]of built)if(p.n==='Redstone lever'&&p.on){
+  const conduct=p=>p&&(p.n==='Redstone dust'||p.n==='Redstone repeater');
+  for(const[k,p]of built)if((p.n==='Redstone lever'&&p.on)||(p.n==='Observer'&&p.pulse>0)){
     const [lx,ly,lz]=k.split(',').map(Number),queue=[];
-    for(const[dx,dy,dz]of dirs){const q=key(lx+dx,ly+dy,lz+dz);if(built.get(q)?.n==='Redstone dust')queue.push(q)}
+    for(const[dx,dy,dz]of dirs){const q=key(lx+dx,ly+dy,lz+dz);if(conduct(built.get(q)))queue.push(q);if(q===target)return true}
     const seen=new Set(queue);
-    for(let i=0;i<queue.length&&i<256;i++){const[a,b,c]=queue[i];
+    for(let i=0;i<queue.length&&i<512;i++){const[a,b,c]=queue[i];
       for(const[dx,dy,dz]of dirs){const q=key(a+dx,b+dy,c+dz),v=built.get(q);
         if(q===target)return true;
-        if(v?.n==='Redstone dust'&&!seen.has(q)){seen.add(q);queue.push(q)}
-        if(v?.n==='Redstone dust'&&Math.abs(a+dx-x)+Math.abs(b+dy-y)+Math.abs(c+dz-z)===1)return true;
+        if(conduct(v)&&!seen.has(q)){seen.add(q);queue.push(q)}
       }
     }
-    for(const[dx,dy,dz]of dirs)if(key(lx+dx,ly+dy,lz+dz)===target)return true;
   }
   return false;
 }
@@ -392,6 +394,8 @@ function addPiece(a,f,x,y,z,p){const it=byName[p.n];
   if(it.kind==='torch')return addTorch(a,f,x,y,z);
   if(it.kind==='dust'){addBox(a,x,y,z,B(.06,.025,.06,.94,.065,.94),redstonePowered(x,y,z)?byName['Red concrete'].t:byName['Dark wood'].t);return}
   if(it.kind==='lever'){addBox(a,x,y,z,B(.35,0,.35,.65,.18,.65),byName['Polished stone'].t);addBox(a,x,y,z,p.on?B(.44,.12,.44,.56,.48,.56):B(.44,.12,.44,.56,.78,.56),byName['Dark wood'].t);return}
+  if(it.kind==='observer'){addBox(a,x,y,z,FULL[0],it.t);const d=[[0,0,-1],[1,0,0],[0,0,1],[-1,0,0]][p.r||0];const face=d[0]?B(.08,.08,.02,.92,.92,.12):d[1]?B(.88,.08,.08,.98,.92,.92):d[2]?B(.08,.08,.88,.92,.92,.98):B(.02,.08,.08,.12,.92,.92);addBox(a,x,y,z,face,p.pulse>0?byName['Red concrete'].t:byName['Glowstone'].t);return}
+  if(it.kind==='repeater'){addBox(a,x,y,z,B(.08,.02,.08,.92,.12,.92),byName['Red concrete'].t);addBox(a,x,y,z,B(.25,.12,.25,.38,.24,.38),byName['Glowstone'].t);addBox(a,x,y,z,B(.62,.12,.62,.75,.24,.75),byName['Glowstone'].t);return}
   if(it.kind==='piston'||it.kind==='stickyPiston'){
     const powered=!!p.ext,head=powered?1:0;
     addBox(a,x,y,z,FULL[0],it.t);
@@ -478,6 +482,7 @@ function slide(dx,dz){if(!dx&&!dz)return;
   if(!blocked(P.x+dx,P.y,P.z+dz)){P.x+=dx;P.z+=dz;return}
   if(P.ground||wet)for(let s=.13;s<=.55;s+=.14)if(!blocked(P.x+dx,P.y+s,P.z+dz)){P.x+=dx;P.z+=dz;P.y+=s;return}}
 function update(dt){
+  let observerChanged=false;for(const p of built.values())if(p.n==='Observer'&&p.pulse>0){p.pulse=Math.max(0,p.pulse-dt);observerChanged=true}if(observerChanged)rebuild();
   const ox=P.x,oz=P.z;
   let f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-joy.y,s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+joy.x;
   if(keys.ArrowLeft)P.yaw-=2*dt;if(keys.ArrowRight)P.yaw+=2*dt;
@@ -518,7 +523,7 @@ function target(){const h=aim();if(!h)return null;
 const facing=()=>((Math.round(P.yaw/(Math.PI/2))%4+4)%4+rot)%4;
 const held=()=>byName[hot[slot]];
 const piece=()=>{const it=held();return{s:it.kind==='block'?shape:0,n:it.name,r:facing(),h:0,o:0}};
-function changed(c){reindex(c);rebuild();redraw(c[0],c[2])}
+function changed(c){reindex(c);const dirs=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];for(const[dx,dy,dz]of dirs){const q=built.get(key(c[0]+dx,c[1]+dy,c[2]+dz));if(q?.n==='Observer')q.pulse=.35}rebuild();redraw(c[0],c[2])}
 function reindex(c){const q=chunkAt(c[0],c[2]),k=key(...c);if(flora.has(k)&&!q.fl.includes(k))q.fl.push(k)}
 function place(){
   const h=aim();if(!h)return;
