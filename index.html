@@ -347,18 +347,38 @@ function reflow(){flows.clear();
       if(open(x,y-1,z))add(x,y-1,z,0);
       else if(l<3)for(const[a,c]of[[1,0],[-1,0],[0,1],[0,-1]])if(open(x+a,y,z+c))add(x+a,y,z+c,l+1)}}}
 function redstonePowered(x,y,z){
-  const dirs=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]],target=key(x,y,z);
-  const conduct=p=>p&&(p.n==='Redstone dust'||p.n==='Redstone repeater');
-  for(const[k,p]of built)if((p.n==='Redstone lever'&&p.on)||(p.n==='Observer'&&p.pulse>0)){
-    const [lx,ly,lz]=k.split(',').map(Number),queue=[];
-    for(const[dx,dy,dz]of dirs){const q=key(lx+dx,ly+dy,lz+dz);if(conduct(built.get(q)))queue.push(q);if(q===target)return true}
-    const seen=new Set(queue);
-    for(let i=0;i<queue.length&&i<512;i++){const[a,b,c]=queue[i];
-      for(const[dx,dy,dz]of dirs){const q=key(a+dx,b+dy,c+dz),v=built.get(q);
-        if(q===target)return true;
-        if(conduct(v)&&!seen.has(q)){seen.add(q);queue.push(q)}
+  const dirs=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+  const target=key(x,y,z),conduct=p=>p&&(p.n==='Redstone dust'||p.n==='Redstone repeater');
+  const poweredDust=new Set();
+  for(const[k,p]of built){
+    if(p.n!=='Redstone lever'||!p.on)continue;
+    const [lx,ly,lz]=k.split(',').map(Number),queue=[],seen=new Set();
+    for(const[dx,dy,dz]of dirs){
+      const q=key(lx+dx,ly+dy,lz+dz);
+      if(conduct(built.get(q))&&!seen.has(q)){seen.add(q);queue.push([q,15])}
+      else if(q===target)return true;
+    }
+    for(let i=0;i<queue.length;i++){
+      const[q,power]=queue[i];
+      if(power<=0)continue;
+      poweredDust.add(q);
+      const [a,b,c]=q.split(',').map(Number);
+      for(const[dx,dy,dz]of dirs){
+        const next=key(a+dx,b+dy,c+dz),v=built.get(next);
+        if(next===target)return true;
+        if(conduct(v)&&!seen.has(next)){seen.add(next);queue.push([next,power-1])}
       }
     }
+  }
+  if(poweredDust.has(target))return true;
+  for(const q of poweredDust){
+    const[a,b,c]=q.split(',').map(Number);
+    if(Math.abs(a-x)+Math.abs(b-y)+Math.abs(c-z)===1)return true;
+  }
+  // Observers provide a short pulse to adjacent dust or devices.
+  for(const[k,p]of built)if(p.n==='Observer'&&p.pulse>0){
+    const[a,b,c]=k.split(',').map(Number);
+    if(Math.abs(a-x)+Math.abs(b-y)+Math.abs(c-z)===1)return true;
   }
   return false;
 }
@@ -626,27 +646,34 @@ $('room').addEventListener('keydown',e=>{e.stopPropagation();if(e.code==='Space'
 $('room').addEventListener('keyup',e=>e.stopPropagation());
 document.addEventListener('keydown',e=>{const t=e.target,a=document.activeElement;const typing=$('multi').style.display!=='none'||[t,a].some(n=>!!n&&(n.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(n.tagName)));if(typing){e.stopImmediatePropagation();if(e.code==='Space')e.preventDefault()}},true);
 /* Central keyboard handling: capture movement reliably and keep shortcuts out of text fields. */
+const movementCodes=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight','ControlLeft','ControlRight','AltLeft','AltRight']);
+function normalizedCode(e){
+  if(e.code)return e.code;
+  const k=(e.key||'').toLowerCase();
+  return ({w:'KeyW',a:'KeyA',s:'KeyS',d:'KeyD',' ':'Space',arrowup:'ArrowUp',arrowdown:'ArrowDown',arrowleft:'ArrowLeft',arrowright:'ArrowRight'})[k]||'';
+}
 document.addEventListener('keydown',e=>{
   if(isTypingTarget(e))return;
-  if(e.code==='KeyC'&&!e.repeat){sneak=!sneak;note(sneak?'Sneaking: on':'Sneaking: off')}
+  const code=normalizedCode(e);
+  if(code==='KeyC'&&!e.repeat){sneak=!sneak;note(sneak?'Sneaking: on':'Sneaking: off')}
   if(!playing)return;
-  if(e.code==='KeyI'||e.code==='Digit6'||(e.code==='Escape'&&invOpen)){
+  if(code==='KeyI'||code==='Digit6'||(code==='Escape'&&invOpen)){
     if(!e.repeat)openInv(!invOpen);
     e.preventDefault();return;
   }
   if(invOpen)return;
-  if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight','ControlLeft','ControlRight','AltLeft','AltRight'].includes(e.code)){
-    keys[e.code]=true;
-    if(e.code==='Space')e.preventDefault();
+  if(movementCodes.has(code)){
+    keys[code]=true;
+    e.preventDefault();
   }
   if(e.repeat)return;
-  if(e.code==='KeyW'){if(e.timeStamp-lastW<300)sprint=true;lastW=e.timeStamp}
-  if(e.code==='KeyP')pickBlock();if(e.code==='KeyH')goHome();
-  if(e.code==='KeyF')toggleFly();if(e.code==='KeyR')rotate();if(e.code==='KeyX')destroy();if(e.code==='KeyO')toggleHud();if(e.code==='KeyV')toggleView();
-  if(e.code==='KeyQ'){shape=(shape+1)%SHAPES.length;paint()}
-  if(/^Digit[1-9]$/.test(e.code)&&e.code!=='Digit6'){slot=+e.code[5]-1;paint()}
+  if(code==='KeyW'){if(e.timeStamp-lastW<300)sprint=true;lastW=e.timeStamp}
+  if(code==='KeyP')pickBlock();if(code==='KeyH')goHome();
+  if(code==='KeyF')toggleFly();if(code==='KeyR')rotate();if(code==='KeyX')destroy();if(code==='KeyO')toggleHud();if(code==='KeyV')toggleView();
+  if(code==='KeyQ'){shape=(shape+1)%SHAPES.length;paint()}
+  if(/^Digit[1-9]$/.test(code)&&code!=='Digit6'){slot=+code[5]-1;paint()}
 },true);
-document.addEventListener('keyup',e=>{keys[e.code]=false},true);
+document.addEventListener('keyup',e=>{keys[normalizedCode(e)]=false},true);
 addEventListener('blur',()=>clearInput());
 addEventListener('wheel',e=>{if(playing&&!invOpen){slot=(slot+(e.deltaY>0?1:8))%9;paint()}});
 const look=(dx,dy,k)=>{P.yaw+=dx*k;P.pitch=Math.max(-1.5,Math.min(1.5,P.pitch-dy*k))};
