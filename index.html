@@ -547,8 +547,9 @@ const autoStartTimer=setInterval(()=>{
 function startGame(){if(playing)return;clearInterval(autoStartTimer);initAudio();$('help').style.display='none';playing=true;document.activeElement.blur();resize()}
 $('go').onclick=startGame;
 $('skiphelp').onclick=startGame;
-addEventListener('keydown',e=>{if(e.code==='KeyC'&&!e.repeat){sneak=!sneak;note(sneak?'Sneaking: on':'Sneaking: off')}});
-addEventListener('keydown',e=>{if(!playing)return;
+function isTypingTarget(e){const t=e.target;return !!t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))}
+addEventListener('keydown',e=>{if(isTypingTarget(e))return;if(e.code==='KeyC'&&!e.repeat){sneak=!sneak;note(sneak?'Sneaking: on':'Sneaking: off')}});
+addEventListener('keydown',e=>{if(isTypingTarget(e)||!playing)return;
   if(e.code==='KeyI'||(e.code==='Escape'&&invOpen)){if(!e.repeat)openInv(!invOpen);return}
   if(invOpen)return;
   keys[e.code]=true;if(e.code==='Space')e.preventDefault();if(e.repeat)return;
