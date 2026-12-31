@@ -34,8 +34,8 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 3px #000;pointer-events:none}
 button{font:bold 12px system-ui;color:#fff;background:#0008;border:2px solid #fff4;border-radius:6px;padding:7px 9px;cursor:pointer}
 button.on{border-color:#ffd54a;background:#7a5a12}
-#top{position:fixed;left:6px;top:6px;right:6px;display:flex;gap:4px;flex-wrap:wrap}
-#bar{position:fixed;left:50%;bottom:4px;transform:translateX(-50%);text-align:center;white-space:nowrap}
+#top{position:fixed;left:6px;top:6px;right:6px;display:none;gap:4px;flex-wrap:wrap}
+#hudToggle{position:fixed;z-index:4;top:8px;right:8px;width:42px;height:42px;border:2px solid #ffffff88;border-radius:9px;background:#20242bdc;color:white;font-size:22px;touch-action:manipulation}#bar{position:fixed;left:50%;bottom:4px;transform:translateX(-50%);text-align:center;white-space:nowrap}
 #label{text-shadow:0 1px 3px #000;font-weight:bold;margin-bottom:3px}
 .slot{width:44px;height:44px;padding:4px;margin:1px}
 .slot img,.item img{width:100%;height:100%;image-rendering:pixelated;pointer-events:none}
@@ -63,16 +63,16 @@ body.touch .slot{width:36px;height:36px;padding:3px}
 </head>
 <body>
 <canvas id="c"></canvas><div id="cross"></div><div id="stick"></div>
-<div id="top"><button id="invb">Inventory (I)</button><button id="fly">Fly: off (F)</button><button id="rot">Rotate (R)</button><button id="gfx"></button><button id="snd">Sound: on</button><button id="time">Time: Cycle</button><button id="pickb">Copy block (P)</button><button id="home">Home (H)</button><button id="clear">Reset world</button><button id="q">Help</button><button id="dug" tabindex="-1">Dug 0</button><button id="pos" tabindex="-1"></button><button id="multib">Online 2P</button></div><div id="multi"><b>ONLINE MULTIPLAYER</b><input id="room" maxlength="24" placeholder="Room name"><button id="host">Host</button><button id="join">Join</button><button id="leave">Leave</button><span id="multiStatus">Share the same room name with a friend.</span></div>
+<button id="hudToggle" aria-label="Show game menu" title="Menu (O)">☰</button><div id="top"><button id="invb">Inventory (I)</button><button id="fly">Fly: off (F)</button><button id="rot">Rotate (R)</button><button id="gfx"></button><button id="snd">Sound: on</button><button id="time">Time: Cycle</button><button id="pickb">Copy block (P)</button><button id="home">Home (H)</button><button id="clear">Reset world</button><button id="q">Help</button><button id="dug" tabindex="-1">Dug 0</button><button id="pos" tabindex="-1"></button><button id="multib">Online 2P</button></div><div id="multi"><b>ONLINE MULTIPLAYER</b><input id="room" maxlength="24" placeholder="Room name"><button id="host">Host</button><button id="join">Join</button><button id="leave">Leave</button><span id="multiStatus">Share the same room name with a friend.</span></div>
 <div id="note"></div>
-<button class="t" id="place">PLACE</button><button class="t" id="break">BREAK</button><button class="t" id="jump">UP</button><button class="t" id="down">DOWN</button>
+<button class="t" id="place">PLACE</button><button class="t" id="break">BREAK</button><button class="t" id="jump">UP</button><button class="t" id="down">DOWN</button><button class="t" id="viewBtn">3RD</button>
 <div id="bar"><div id="label"></div><div id="hot"></div></div>
 <div id="inv"><div id="panel"><header><span>Inventory</span><button id="close">Close (I)</button></header><div id="scroll"><h3>SHAPE (for building blocks)</h3><div id="shapes"></div><div id="list"></div></div></div></div>
 <div id="help">
 <button id="skiphelp" aria-label="Skip instructions" title="Skip instructions">×</button>
 <h1>TIMBER ISLE</h1><p>Build, dig and explore. Find the mines, village, pyramid and more. The game starts automatically after a 15-second countdown.</p>
 <p><b>Laptop:</b> WASD move · drag (or captured mouse) to look · left-click place · right-click or X break<br>
-I inventory · 1-9 hotbar · Q shape · R rotate · F fly · Space up · Shift down<br>hold Ctrl to run (or double-tap W) · C sneak/crouch · P or middle-click copy block · H home · Esc free cursor</p>
+I inventory · 1-9 hotbar · Q shape · R rotate · F fly · Space up · Alt down while flying<br>hold Shift to run (or double-tap W) · C sneak/crouch · P or middle-click copy block · H home · Esc free cursor</p>
 <p><b>Phone:</b> left side move · right side look · use the on-screen buttons</p>
 <p>Place onto a door to open it. Break water with the bucket's source block to remove it.<br>You can dig as much as you want. Flowers don't count. Your builds save in this browser. Press C to sneak. Online 2-player mode needs an internet connection.</p>
 <button id="go">START</button>
@@ -396,7 +396,7 @@ const SFX={
 
 /* ================= player ================= */
 const P={x:96.5,y:4,z:104.5,yaw:0,pitch:-.15,vy:0,fly:false,ground:false};
-const keys={},joy={x:0,y:0,id:null};let shape=0,rot=0,touchUp=false,touchDown=false,playing=false,wet=false,walked=0;
+const keys={},joy={x:0,y:0,id:null};let shape=0,rot=0,touchUp=false,touchDown=false,playing=false,wet=false,walked=0,thirdPerson=false,hudOpen=false;
 function inWater(x,y,z){const cx=Math.floor(x),cy=Math.floor(y+.4),cz=Math.floor(z),k=key(cx,cy,cz),p=built.get(k);
   if(flows.has(k)||(p&&p.n==='Water bucket'))return true;
   if(lake.has(cx*N+cz))return y<LAKE-.1&&y>=.9;return cx>=0&&cz>=0&&cx<N&&cz<N&&heights[cx][cz]<2&&y<SEA-.5&&y>=.9}
@@ -416,10 +416,10 @@ function update(dt){
   const l=Math.hypot(f,s);if(l>1){f/=l;s/=l}
   const was=wet;wet=inWater(P.x,P.y,P.z);if(wet&&!was)SFX.splash();
   if(!keys.KeyW&&!keys.ArrowUp)sprint=false;
-  const running=sprint||keys.ControlLeft||keys.ControlRight;
+  const running=sprint||keys.ShiftLeft||keys.ShiftRight||keys.ControlLeft||keys.ControlRight;
   const v=(P.fly?(running?18:11):wet?2.6:sneak?2.1:running?6.8:4.5)*dt,sn=Math.sin(P.yaw),cs=Math.cos(P.yaw);
   slide((sn*f+cs*s)*v,0);slide(0,(-cs*f+sn*s)*v);
-  const up=keys.Space||touchUp,dn=keys.ShiftLeft||touchDown;
+  const up=keys.Space||touchUp,dn=keys.AltLeft||keys.AltRight||touchDown;
   if(P.fly)P.vy=((up?1:0)-(dn?1:0))*7;else if(wet)P.vy=up?3.5:Math.max(P.vy-8*dt,-2);
   else{if(up&&P.ground){P.vy=7;SFX.jump()}P.vy=Math.max(P.vy-20*dt,-14)}
   if(P.ground&&!P.fly){walked+=Math.hypot(P.x-ox,P.z-oz);if(walked>1.6){walked=0;SFX.step()}}
@@ -432,7 +432,7 @@ function rayBox(o,d,b,c){let near=-1e9,far=1e9,n;
     let a=(lo-o[i])/d[i],z=(hi-o[i])/d[i];if(a>z)[a,z]=[z,a];
     if(a>near){near=a;n=[0,0,0];n[i]=d[i]>0?-1:1}if(z<far)far=z}
   return near<=far&&near>0?{t:near,n}:undefined}
-const eye=()=>[P.x,P.y+(sneak?1.05:1.45),P.z];
+const eye=()=>thirdPerson?[P.x-Math.sin(P.yaw)*4,P.y+2.35,P.z+Math.cos(P.yaw)*4]:[P.x,P.y+(sneak?1.05:1.45),P.z];
 const dir=()=>[Math.sin(P.yaw)*Math.cos(P.pitch),Math.sin(P.pitch),-Math.cos(P.yaw)*Math.cos(P.pitch)];
 function aim(){
   const o=eye(),d=dir(),c=o.map(Math.floor),st=d.map(Math.sign),td=d.map(v=>Math.abs(1/v));
@@ -508,6 +508,8 @@ function paint(){
   document.querySelectorAll('.item').forEach(b=>b.classList.toggle('on',b.dataset.n===hot[slot]));
   $('label').textContent=hot[slot]+(held().kind==='block'?' · '+SHAPES[shape][0]:'');
   $('fly').textContent='Fly: '+(P.fly?'on':'off')+' (F)'}
+function toggleHud(){hudOpen=!hudOpen;$('top').style.display=hudOpen?'flex':'none';$('hudToggle').textContent=hudOpen?'×':'☰'}
+function toggleView(){thirdPerson=!thirdPerson;note(thirdPerson?'Third-person view':'First-person view')}
 function clearInput(){for(const k in keys)keys[k]=false;touchUp=touchDown=false;joy.x=joy.y=0;joy.id=null;drag=null}
 function openInv(v){invOpen=v;$('inv').style.display=v?'flex':'none';if(v){clearInput();if(document.pointerLockElement)document.exitPointerLock()}document.activeElement.blur()}
 let noteT;function note(t){const e=$('note');e.textContent=t;e.style.display='block';clearTimeout(noteT);noteT=setTimeout(()=>e.style.display='none',2500)}
@@ -517,12 +519,12 @@ function count(){$('dug').textContent='Dug '+dug.size}
 const GFX=[['Low',56,960],['Medium',88,1500],['High',120,2200]];
 let gfx=matchMedia('(pointer:coarse)').matches?1:0;const sg=read('timberGfx');if(GFX[sg])gfx=sg;
 function resize(){const s=Math.min(1,GFX[gfx][2]/Math.max(innerWidth,innerHeight));cv.width=innerWidth*s;cv.height=innerHeight*s;gl.viewport(0,0,cv.width,cv.height);
-  const h=$('bar').offsetHeight;[['place',22],['break',18],['jump',104],['down',90]].forEach(([i,o])=>$(i).style.bottom=h+o+'px');$('stick').style.bottom=h+22+'px'}
+  const h=$('bar').offsetHeight;[['place',22],['break',18],['jump',104],['down',90],['viewBtn',178]].forEach(([i,o])=>$(i).style.bottom=h+o+'px');$('stick').style.bottom=h+22+'px'}
 addEventListener('resize',resize);
 $('gfx').onclick=()=>{gfx=(gfx+1)%3;$('gfx').textContent='Graphics: '+GFX[gfx][0];try{localStorage.timberGfx=gfx}catch(e){}resize()};
 $('gfx').textContent='Graphics: '+GFX[gfx][0];
 const toggleFly=()=>{P.fly=!P.fly;P.vy=0;paint()},rotate=()=>rot=(rot+1)%4;
-$('fly').onclick=toggleFly;$('rot').onclick=rotate;$('invb').onclick=()=>openInv(!invOpen);$('close').onclick=()=>openInv(false);
+$('hudToggle').onclick=toggleHud;$('fly').onclick=toggleFly;$('rot').onclick=rotate;$('viewBtn').onclick=toggleView;$('invb').onclick=()=>openInv(!invOpen);$('close').onclick=()=>openInv(false);
 $('time').onclick=()=>{timeMode=(timeMode+1)%3;$('time').textContent='Time: '+TIMES[timeMode]};
 $('pickb').onclick=pickBlock;$('home').onclick=goHome;
 setInterval(()=>$('pos').textContent='X '+(P.x|0)+'  Y '+Math.floor(P.y)+'  Z '+(P.z|0),250);
@@ -552,7 +554,7 @@ addEventListener('keydown',e=>{if(!playing)return;
   keys[e.code]=true;if(e.code==='Space')e.preventDefault();if(e.repeat)return;
   if(e.code==='KeyW'){if(e.timeStamp-lastW<300)sprint=true;lastW=e.timeStamp}
   if(e.code==='KeyP')pickBlock();if(e.code==='KeyH')goHome();
-  if(e.code==='KeyF')toggleFly();if(e.code==='KeyR')rotate();if(e.code==='KeyX')destroy();
+  if(e.code==='KeyF')toggleFly();if(e.code==='KeyR')rotate();if(e.code==='KeyX')destroy();if(e.code==='KeyO')toggleHud();if(e.code==='KeyV')toggleView();
   if(e.code==='KeyQ'){shape=(shape+1)%SHAPES.length;paint()}
   if(/^Digit[1-9]$/.test(e.code)){slot=+e.code[5]-1;paint()}});
 addEventListener('keyup',e=>keys[e.code]=false);
@@ -639,6 +641,7 @@ $('host').onclick=()=>netStart(true);$('join').onclick=()=>netStart(false);
 $('leave').onclick=()=>{if(netPeer)netPeer.destroy();netPeer=null;netConn=null;netRemote=null;netReady=false;netStatus('Disconnected.')};
 
 /* ================= draw ================= */
+let playerAvatar=null;
 function matrix(){const e=eye(),f=dir(),a=cv.width/cv.height,t=1/Math.tan(.62),n=.1,far=420;
   const cy=Math.cos(P.yaw),sy=Math.sin(P.yaw),r=[cy,0,sy],u=[r[1]*f[2]-r[2]*f[1],r[2]*f[0]-r[0]*f[2],r[0]*f[1]-r[1]*f[0]];
   const dot=v=>v[0]*e[0]+v[1]*e[1]+v[2]*e[2],A=(far+n)/(n-far),C=2*far*n/(n-far),m=[];
@@ -674,7 +677,7 @@ function render(){
   drawOrb();
   for(const c of seen)draw(c.m,1);
   for(const c of seen)draw(c.f,1,2);
-  movingMesh();draw(moving,1);draw(solid,1);draw(anim,1,2);
+  movingMesh();draw(moving,1);draw(solid,1);draw(anim,1,2);if(thirdPerson){const a=[],cy=Math.cos(P.yaw),sy=Math.sin(P.yaw),part=(x,y,z,b,t)=>{const rx=x*cy+z*sy,rz=-x*sy+z*cy;addBox(a,P.x+rx,P.y+y,P.z+rz,b,t)};part(0,.65,0,B(-.28,0,-.16,.28,.62,.16),byName['Blue concrete'].t);part(0,1.28,0,B(-.22,0,-.22,.22,.42,.22),byName['Sand'].t);part(-.14,.08,0,B(-.12,0,-.13,.12,.57,.13),byName['Dark wood'].t);part(.14,.08,0,B(-.12,0,-.13,.12,.57,.13),byName['Dark wood'].t);part(-.36,.7,0,B(-.10,0,-.11,.10,.55,.11),byName['Sand'].t);part(.36,.7,0,B(-.10,0,-.11,.10,.55,.11),byName['Sand'].t);const avatar=playerAvatar||(playerAvatar=mk());upload(avatar,a,true);draw(avatar,1)}
   gl.uniform1f(uV,260);draw(clouds,1,3,(clock*.8)%80-40);gl.uniform1f(uV,view);
   gl.enable(gl.BLEND);gl.depthMask(false);draw(water,.86,1);draw(placedWater,.7,1);draw(glass,1);for(const c of seen)draw(c.g,1);
   const hit=playing&&!invOpen?aim():null;
