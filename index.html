@@ -138,6 +138,8 @@ function specialItem(name,t,kind){const it={name,t,kind};ITEMS.push(it);byName[n
 specialItem('Redstone dust',byName['Red concrete'].t,'dust');
 specialItem('Redstone lever',byName['Dark wood'].t,'lever');
 specialItem('Redstone lamp',byName['Red concrete'].t,'block').redstoneLamp=true;
+specialItem('Piston',byName['Polished stone'].t,'piston');
+specialItem('Sticky piston',byName['Leaves'].t,'stickyPiston');
 /* world-only tiles */
 const FLAME=tile('','flame'),PATH=tile('#c2a878','rough'),PINK=tile('#ee9ca4','flat'),BEDROCK=tile('#444','cobble');
 const COAL=tile('#8c8c88','ore','#222'),IRONORE=tile('#8c8c88','ore','#d8a47c'),GOLDORE=tile('#8c8c88','ore','#f7cf2e'),DIAORE=tile('#8c8c88','ore','#4ce6e0');
@@ -159,8 +161,9 @@ function boxes(p){const it=byName[p.n];
   if(it.kind==='water')return FULL;
   if(it.kind==='dust')return[B(.08,.015,.08,.92,.055,.92)];
   if(it.kind==='lever')return[B(.35,0,.35,.65,.18,.65),B(.44,.16,.44,.56,.72,.56)];
+  if(it.kind==='piston'||it.kind==='stickyPiston')return FULL;
   let l=SHAPES[p.s][1];if(p.s===DOOR&&p.o)l=[B(0,0,0,.16,1,1)];return l.map(b=>spin(b,p.r))}
-const passable=p=>{const k=byName[p.n].kind;return k!=='block'};
+const passable=p=>{const k=byName[p.n].kind;return k!=='block'&&k!=='piston'&&k!=='stickyPiston'};
 
 /* ================= world ================= */
 const N=224,TOP=32,BOTTOM=-8,SEA=2,LAKE=3.7,CH=16,MID=112;
@@ -348,23 +351,62 @@ function redstonePowered(x,y,z){
     const seen=new Set(queue);
     for(let i=0;i<queue.length&&i<256;i++){const[a,b,c]=queue[i];
       for(const[dx,dy,dz]of dirs){const q=key(a+dx,b+dy,c+dz),v=built.get(q);
-        if(q===target&&v?.n==='Redstone lamp')return true;
+        if(q===target)return true;
         if(v?.n==='Redstone dust'&&!seen.has(q)){seen.add(q);queue.push(q)}
+        if(v?.n==='Redstone dust'&&Math.abs(a+dx-x)+Math.abs(b+dy-y)+Math.abs(c+dz-z)===1)return true;
       }
     }
-    for(const[dx,dy,dz]of dirs)if(key(lx+dx,ly+dy,lz+dz)===target&&built.get(target)?.n==='Redstone lamp')return true;
+    for(const[dx,dy,dz]of dirs)if(key(lx+dx,ly+dy,lz+dz)===target)return true;
   }
   return false;
+}
+function syncPistons(){
+  const dirs=[[0,0,-1],[1,0,0],[0,0,1],[-1,0,0]];
+  for(const[k,p]of built){
+    const it=byName[p.n];if(it.kind!=='piston'&&it.kind!=='stickyPiston')continue;
+    const powered=redstonePowered(...k.split(',').map(Number));
+    if(!!p.ext===powered)continue;
+    const [x,y,z]=k.split(',').map(Number),d=dirs[p.r||0],step=(n)=>key(x+d[0]*n,y+d[1]*n,z+d[2]*n);
+    if(powered){
+      let chain=[],n=1;
+      while(n<=12){const q=step(n),v=built.get(q);if(!v)break;
+        const kind=byName[v.n]?.kind;
+        if(kind==='piston'||kind==='stickyPiston'||kind==='lever'||kind==='dust'||v.n==='Redstone lamp'||kind==='water'||kind==='torch'||kind==='flower')break;
+        chain.push([q,v]);n++}
+      if(n<=12&&!built.has(step(n))&&!isGround(x+d[0]*n,y,z+d[2]*n)&&!nature.has(step(n))){
+        for(let j=chain.length-1;j>=0;j--){const[q,v]=chain[j];built.delete(q);built.set(step(j+2),v)}
+        p.ext=1;
+      }else p.ext=0;
+    }else{
+      if(p.ext&&it.kind==='stickyPiston'){
+        const pull=step(2),dest=step(1),v=built.get(pull);
+        if(v&&!built.has(dest)&&!isGround(x+d[0]*1,y,z+d[2]*1)&&!nature.has(dest)){
+          built.delete(pull);built.set(dest,v);
+        }
+      }
+      p.ext=0;
+    }
+  }
 }
 function addPiece(a,f,x,y,z,p){const it=byName[p.n];
   if(it.kind==='torch')return addTorch(a,f,x,y,z);
   if(it.kind==='dust'){addBox(a,x,y,z,B(.06,.025,.06,.94,.065,.94),redstonePowered(x,y,z)?byName['Red concrete'].t:byName['Dark wood'].t);return}
   if(it.kind==='lever'){addBox(a,x,y,z,B(.35,0,.35,.65,.18,.65),byName['Polished stone'].t);addBox(a,x,y,z,p.on?B(.44,.12,.44,.56,.48,.56):B(.44,.12,.44,.56,.78,.56),byName['Dark wood'].t);return}
+  if(it.kind==='piston'||it.kind==='stickyPiston'){
+    const powered=!!p.ext,head=powered?1:0;
+    addBox(a,x,y,z,FULL[0],it.t);
+    if(head){const d=[[0,0,-1],[1,0,0],[0,0,1],[-1,0,0]][p.r||0];
+      const b=d[0]?[B(.08,.08,-.88,.92,.92,-.02)]:d[1]?[B(1.02,.08,.08,1.88,.92,.92)]:d[2]?[B(.08,.08,1.02,.92,.92,1.88)]:[B(-.88,.08,.08,-.02,.92,.92)];
+      addBox(a,x,y,z,b[0],byName['Polished stone'].t);
+      const plate=d[0]?[B(.08,.08,-1,.92,.92,-.86)]:d[1]?[B(1.86,.08,.08,2,.92,.92)]:d[2]?[B(.08,.08,1.86,.92,.92,2)]:[B(-1,.08,.08,-.86,.92,.92)];
+      addBox(a,x,y,z,plate[0],it.kind==='stickyPiston'?byName['Leaves'].t:byName['Oak wood'].t);
+    }return
+  }
   if(it.redstoneLamp){addBox(a,x,y,z,FULL[0],redstonePowered(x,y,z)?byName['Glowstone'].t:byName['Red concrete'].t);return}
   if(it.kind==='flower')return addCross(a,x,y,z,it.t);
   const from=a.length;for(const b of boxes(p))addBox(a,x,y,z,b,it.t);
   if(it.glow)for(let i=from+5;i<a.length;i+=6)a[i]=1.25}
-function rebuild(){const a=[],g=[],w=[],l=[];reflow();
+function rebuild(){syncPistons();const a=[],g=[],w=[],l=[];reflow();
   for(const[k,p]of built){const[x,y,z]=k.split(',').map(Number),it=byName[p.n];
     if(it.kind==='water')addBox(w,x,y,z,FULL[0],WATER,n=>flows.has(key(x+n[0],y+n[1],z+n[2])));
     else addPiece(it.glass?g:it.lava?l:a,l,x,y,z,p)}
