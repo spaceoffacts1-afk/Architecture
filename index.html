@@ -133,6 +133,11 @@ const BLOCKS=ITEMS.length;
 item('Water bucket','#2f74d0','water','','water');
 item('Torch','#8a5c2c','torch','','torch');
 item('Poppy','', 'flower','#e0322c','flower');item('Dandelion','','flower','#f6d21e','flower');item('Cornflower','','flower','#4a78e8','flower');item('Pink tulip','','flower','#ee7fb0','flower');
+// Redstone parts reuse atlas tiles, avoiding atlas expansion.
+function specialItem(name,t,kind){const it={name,t,kind};ITEMS.push(it);byName[name]=it;return it}
+specialItem('Redstone dust',byName['Red concrete'].t,'dust');
+specialItem('Redstone lever',byName['Dark wood'].t,'lever');
+specialItem('Redstone lamp',byName['Red concrete'].t,'redstoneLamp');
 /* world-only tiles */
 const FLAME=tile('','flame'),PATH=tile('#c2a878','rough'),PINK=tile('#ee9ca4','flat'),BEDROCK=tile('#444','cobble');
 const COAL=tile('#8c8c88','ore','#222'),IRONORE=tile('#8c8c88','ore','#d8a47c'),GOLDORE=tile('#8c8c88','ore','#f7cf2e'),DIAORE=tile('#8c8c88','ore','#4ce6e0');
@@ -152,6 +157,8 @@ function boxes(p){const it=byName[p.n];
   if(it.kind==='torch')return[B(.43,0,.43,.57,.6,.57)];
   if(it.kind==='flower')return[B(.44,0,.44,.56,.55,.56)];
   if(it.kind==='water')return FULL;
+  if(it.kind==='dust')return[B(.08,.015,.08,.92,.055,.92)];
+  if(it.kind==='lever')return[B(.35,0,.35,.65,.18,.65),B(.44,.16,.44,.56,.72,.56)];
   let l=SHAPES[p.s][1];if(p.s===DOOR&&p.o)l=[B(0,0,0,.16,1,1)];return l.map(b=>spin(b,p.r))}
 const passable=p=>{const k=byName[p.n].kind;return k!=='block'};
 
@@ -333,8 +340,27 @@ function reflow(){flows.clear();
       const add=(a,b,c,lv)=>{const q=key(a,b,c);if(seen.has(q))return;seen.add(q);flows.add(q);queue.push([a,b,c,lv])};
       if(open(x,y-1,z))add(x,y-1,z,0);
       else if(l<3)for(const[a,c]of[[1,0],[-1,0],[0,1],[0,-1]])if(open(x+a,y,z+c))add(x+a,y,z+c,l+1)}}}
+function redstonePowered(x,y,z){
+  const dirs=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]],target=key(x,y,z);
+  for(const[k,p]of built)if(p.n==='Redstone lever'&&p.on){
+    const [lx,ly,lz]=k.split(',').map(Number),queue=[];
+    for(const[dx,dy,dz]of dirs){const q=key(lx+dx,ly+dy,lz+dz);if(built.get(q)?.n==='Redstone dust')queue.push(q)}
+    const seen=new Set(queue);
+    for(let i=0;i<queue.length&&i<256;i++){const[a,b,c]=queue[i];
+      for(const[dx,dy,dz]of dirs){const q=key(a+dx,b+dy,c+dz),v=built.get(q);
+        if(q===target&&v?.n==='Redstone lamp')return true;
+        if(v?.n==='Redstone dust'&&!seen.has(q)){seen.add(q);queue.push(q)}
+      }
+    }
+    for(const[dx,dy,dz]of dirs)if(key(lx+dx,ly+dy,lz+dz)===target&&built.get(target)?.n==='Redstone lamp')return true;
+  }
+  return false;
+}
 function addPiece(a,f,x,y,z,p){const it=byName[p.n];
   if(it.kind==='torch')return addTorch(a,f,x,y,z);
+  if(it.kind==='dust'){addBox(a,x,y,z,B(.06,.025,.06,.94,.065,.94),redstonePowered(x,y,z)?byName['Red concrete'].t:byName['Dark wood'].t);return}
+  if(it.kind==='lever'){addBox(a,x,y,z,B(.35,0,.35,.65,.18,.65),byName['Polished stone'].t);addBox(a,x,y,z,p.on?B(.44,.12,.44,.56,.48,.56):B(.44,.12,.44,.56,.78,.56),byName['Dark wood'].t);return}
+  if(it.kind==='redstoneLamp'){addBox(a,x,y,z,FULL[0],redstonePowered(x,y,z)?byName['Glowstone'].t:byName['Red concrete'].t);return}
   if(it.kind==='flower')return addCross(a,x,y,z,it.t);
   const from=a.length;for(const b of boxes(p))addBox(a,x,y,z,b,it.t);
   if(it.glow)for(let i=from+5;i<a.length;i+=6)a[i]=1.25}
@@ -455,6 +481,7 @@ function reindex(c){const q=chunkAt(c[0],c[2]),k=key(...c);if(flora.has(k)&&!q.f
 function place(){
   const h=aim();if(!h)return;
   const hp=built.get(key(...h.c));
+  if(hp&&hp.n==='Redstone lever'){hp.on=!hp.on;SFX.click();changed(h.c);note(hp.on?'Redstone: ON':'Redstone: OFF');return}
   if(hp&&hp.s===DOOR&&!passable(hp)){hp.o=hp.o?0:1;for(const d of[-1,1]){const q=built.get(key(h.c[0],h.c[1]+d,h.c[2]));if(q&&q.s===DOOR&&q.h!==hp.h)q.o=hp.o}SFX.door(hp.o);rebuild();return}
   const c=target();if(!c)return;
   const it=held(),k=key(...c),p=piece();
