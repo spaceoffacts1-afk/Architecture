@@ -276,8 +276,8 @@ function buildChunk(c){const a=[],f=[],g=[];
     for(let y=BOTTOM;y<h;y++){if(!isGround(x,y,z))continue;
       const k=key(x,y,z),t=y===BOTTOM?BEDROCK:ore.has(k)?ore.get(k):y===h-1?surf:h<4||(inDesert(x,z)&&y>=h-3)?SAND:y>=h-4?DIRT:STONE;
       addBox(a,x,y,z,FULL[0],t,n=>{if(n[1]===1)return true;const nx=x+n[0],ny=y+n[1],nz=z+n[2];
-        if(ny<BOTTOM)return true;if(nx<0||nz<0||nx>=N||nz>=N)return y<1;return isGround(nx,ny,nz)},y<h-3?.72:1);
-      if(!isGround(x,y+1,z)){const m=a.length;addBox(a,x,y,z,B(0,1,0,1,1,1),t,q=>q[1]!==1,(y<h-3?.72:1)*(.96+((x*7+z*13)%5)*.02));if(a.length>m)shadeTop(a,x,y,z)}}}
+        if(ny<BOTTOM)return true;if(nx<0||nz<0||nx>=N||nz>=N)return y<1;return isGround(nx,ny,nz)},y<h-3 ? .72 : 1);
+      if(!isGround(x,y+1,z)){const m=a.length;addBox(a,x,y,z,B(0,1,0,1,1,1),t,q=>q[1]!==1,(y<h-3 ? .72 : 1)*(.96+((x*7+z*13)%5)*.02));if(a.length>m)shadeTop(a,x,y,z)}}}
   for(const k of c.nat){const t=nature.get(k);if(t===undefined||built.has(k))continue;const[x,y,z]=k.split(',').map(Number);
     addBox(t===T('Glass')?g:a,x,y,z,FULL[0],t,n=>{const q=nature.get(key(x+n[0],y+n[1],z+n[2]));return q!==undefined&&q!==T('Glass')})}
   for(const k of c.fl){const n=flora.get(k);if(!n||built.has(k))continue;const[x,y,z]=k.split(',').map(Number);if(isGround(x,y-1,z))addCross(a,x,y,z,T(n))}
@@ -431,6 +431,7 @@ function place(){
   if(flora.delete(k))picked.add(k);
   if(p.s===DOOR&&it.kind==='block'&&c[1]+1<TOP&&!cell(c[0],c[1]+1,c[2])){const k2=key(c[0],c[1]+1,c[2]);built.set(k2,Object.assign({},p,{h:1}));if(blocked(P.x,P.y,P.z))built.delete(k2)}
   SFX.place(it);changed(c);if(netHost||netReady)netSend({type:'place',k,p,c})
+}
 function destroy(){const h=aim();if(!h)return;const c=h.c,k=key(...c),p=built.get(k);
   if(p){built.delete(k);const it=byName[p.n];SFX.remove(it);burst(c,it.t);
     if(p.s===DOOR&&it.kind==='block'){const k2=key(c[0],c[1]+(p.h?-1:1),c[2]),q=built.get(k2);if(q&&q.s===DOOR&&q.h!==p.h)built.delete(k2)}
@@ -441,6 +442,7 @@ function destroy(){const h=aim();if(!h)return;const c=h.c,k=key(...c),p=built.ge
   if(dug.size>=LIMIT){SFX.no();note('Digging limit reached: '+LIMIT+' blocks');return}
   const t=nature.has(k)?nature.get(k):ore.has(k)?ore.get(k):c[1]<heights[c[0]][c[2]]-4?STONE:DIRT;
   dug.add(k);nature.delete(k);SFX.dig();burst(c,t);count();changed(c);if(netHost||netReady)netSend({type:'break',k,c,dig:true})
+}
 
 /* ================= extras ================= */
 function pickBlock(){const h=aim();if(!h)return;const k=key(...h.c),p=built.get(k);
@@ -614,7 +616,7 @@ function sky(){const d=daylight(),mix=(a,b)=>b+(a-b)*d,dusk=Math.max(0,1-Math.ab
   gl.clearColor(c[0],c[1],c[2],1);gl.uniform3fv(uK,c);gl.uniform3f(uS,mix(1,.24)+dusk*.08,mix(.98,.28),mix(.94,.46)-dusk*.1);return d}
 function drawOrb(){const night=timeMode===2||(timeMode===0&&daylight()<.5),a=timeMode===0?((dayT%.5)*2)*Math.PI:1.1;
   const x=P.x+Math.cos(a)*200,y=Math.sin(a)*130+10,z=P.z-120,q=[];addBox(q,x,y,z,B(0,0,0,16,16,1),night?byName['Quartz'].t:byName['Glowstone'].t);
-  for(let i=5;i<q.length;i+=6)q[i]=night?.95:1.5;upload(orb,q,true);draw(orb,1,4)}
+  for(let i=5;i<q.length;i+=6)q[i]=night ? .95 : 1.5;upload(orb,q,true);draw(orb,1,4)}
 function render(){
   const view=GFX[gfx][1],seen=[];let budget=3;
   const order=chunks.map(c=>[Math.hypot(c.i*CH+8-P.x,c.j*CH+8-P.z),c]).sort((a,b)=>a[0]-b[0]);
