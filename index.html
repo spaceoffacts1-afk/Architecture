@@ -72,7 +72,7 @@ body.touch .slot{width:36px;height:36px;padding:3px}
 <button id="skiphelp" aria-label="Skip instructions" title="Skip instructions">×</button>
 <h1>TIMBER ISLE</h1><p>Build, dig and explore. Find the mines, village, pyramid and more. The game starts automatically after a 15-second countdown.</p>
 <p><b>Laptop:</b> WASD move · drag (or captured mouse) to look · left-click place · right-click or X break<br>
-I inventory · 1-9 hotbar · Q shape · R rotate · F fly · Space up · Alt down while flying<br>hold Shift to run (or double-tap W) · C sneak/crouch · P or middle-click copy block · H home · Esc free cursor</p>
+I or 6 inventory · 1-5, 7-9 hotbar · Q shape · R rotate · F fly · Space up · Alt down while flying<br>hold Shift to run (or double-tap W) · C sneak/crouch · P or middle-click copy block · H home · Esc free cursor</p>
 <p><b>Phone:</b> left side move · right side look · use the on-screen buttons</p>
 <p>Place onto a door to open it. Break water with the bucket's source block to remove it.<br>Redstone: connect a lever to redstone dust/repeaters, then connect it to a lamp or piston. Repeaters extend the wire path. Sticky pistons pull one block back when switched off. Observers pulse briefly when a neighboring block changes.<br>You can dig as much as you want. Flowers don't count. Your builds save in this browser. Press C to sneak. Online 2-player mode needs an internet connection.</p>
 <button id="go">START</button>
@@ -625,17 +625,28 @@ function isTypingTarget(e){const t=e.target,a=document.activeElement;return $('m
 $('room').addEventListener('keydown',e=>{e.stopPropagation();if(e.code==='Space')e.preventDefault()});
 $('room').addEventListener('keyup',e=>e.stopPropagation());
 document.addEventListener('keydown',e=>{const t=e.target,a=document.activeElement;const typing=$('multi').style.display!=='none'||[t,a].some(n=>!!n&&(n.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(n.tagName)));if(typing){e.stopImmediatePropagation();if(e.code==='Space')e.preventDefault()}},true);
-addEventListener('keydown',e=>{if(isTypingTarget(e))return;if(e.code==='KeyC'&&!e.repeat){sneak=!sneak;note(sneak?'Sneaking: on':'Sneaking: off')}});
-addEventListener('keydown',e=>{if(isTypingTarget(e)||!playing)return;
-  if(e.code==='KeyI'||(e.code==='Escape'&&invOpen)){if(!e.repeat)openInv(!invOpen);return}
+/* Central keyboard handling: capture movement reliably and keep shortcuts out of text fields. */
+document.addEventListener('keydown',e=>{
+  if(isTypingTarget(e))return;
+  if(e.code==='KeyC'&&!e.repeat){sneak=!sneak;note(sneak?'Sneaking: on':'Sneaking: off')}
+  if(!playing)return;
+  if(e.code==='KeyI'||e.code==='Digit6'||(e.code==='Escape'&&invOpen)){
+    if(!e.repeat)openInv(!invOpen);
+    e.preventDefault();return;
+  }
   if(invOpen)return;
-  keys[e.code]=true;if(e.code==='Space')e.preventDefault();if(e.repeat)return;
+  if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight','ControlLeft','ControlRight','AltLeft','AltRight'].includes(e.code)){
+    keys[e.code]=true;
+    if(e.code==='Space')e.preventDefault();
+  }
+  if(e.repeat)return;
   if(e.code==='KeyW'){if(e.timeStamp-lastW<300)sprint=true;lastW=e.timeStamp}
   if(e.code==='KeyP')pickBlock();if(e.code==='KeyH')goHome();
   if(e.code==='KeyF')toggleFly();if(e.code==='KeyR')rotate();if(e.code==='KeyX')destroy();if(e.code==='KeyO')toggleHud();if(e.code==='KeyV')toggleView();
   if(e.code==='KeyQ'){shape=(shape+1)%SHAPES.length;paint()}
-  if(/^Digit[1-9]$/.test(e.code)){slot=+e.code[5]-1;paint()}});
-addEventListener('keyup',e=>keys[e.code]=false);
+  if(/^Digit[1-9]$/.test(e.code)&&e.code!=='Digit6'){slot=+e.code[5]-1;paint()}
+},true);
+document.addEventListener('keyup',e=>{keys[e.code]=false},true);
 addEventListener('blur',()=>clearInput());
 addEventListener('wheel',e=>{if(playing&&!invOpen){slot=(slot+(e.deltaY>0?1:8))%9;paint()}});
 const look=(dx,dy,k)=>{P.yaw+=dx*k;P.pitch=Math.max(-1.5,Math.min(1.5,P.pitch-dy*k))};
