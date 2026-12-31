@@ -27,6 +27,7 @@ button.on{border-color:#ffd54a;background:#7a5a12}
 #shapes{display:flex;flex-wrap:wrap;gap:4px}
 h1{margin:0;font-size:34px;color:#ffd54a;letter-spacing:4px}
 #go{font-size:16px;padding:12px 30px;background:#7a5a12;flex:none}
+#skiphelp{position:absolute;top:12px;right:12px;width:38px;height:38px;padding:0;font-size:25px;line-height:1;background:#a22;border-color:#fff8}
 #multi{position:fixed;right:8px;top:52px;z-index:6;background:#18222ddd;border:2px solid #ffffff55;border-radius:9px;padding:10px;display:none;gap:6px;align-items:center;flex-wrap:wrap;max-width:min(360px,95vw)}#multi input{width:110px;padding:7px;background:#111;color:#fff;border:1px solid #aaa;border-radius:5px}#multiStatus{font-size:11px;color:#cde9ff;width:100%}#note{display:none;position:fixed;left:50%;top:38%;transform:translateX(-50%);background:#000b;padding:8px 14px;border-radius:6px;white-space:nowrap;pointer-events:none}
 .t{position:fixed;display:none;width:58px;height:58px;border-radius:50%;padding:0;touch-action:none}
 body.touch .t{display:block}
@@ -44,9 +45,10 @@ body.touch .slot{width:36px;height:36px;padding:3px}
 <div id="bar"><div id="label"></div><div id="hot"></div></div>
 <div id="inv"><div id="panel"><header><span>Inventory</span><button id="close">Close (I)</button></header><div id="scroll"><h3>SHAPE (for building blocks)</h3><div id="shapes"></div><div id="list"></div></div></div></div>
 <div id="help">
+<button id="skiphelp" aria-label="Skip instructions" title="Skip instructions">×</button>
 <h1>TIMBER ISLE</h1><p>Build, dig and explore. Find the mines, village, pyramid and more. The game starts automatically after a 15-second countdown.</p>
 <p><b>Laptop:</b> WASD move · drag (or captured mouse) to look · left-click place · right-click or X break<br>
-I inventory · 1-9 hotbar · Q shape · R rotate · F fly · Space up · Shift down<br>double-tap W sprint · C sneak/crouch · P or middle-click copy block · H home · Esc free cursor</p>
+I inventory · 1-9 hotbar · Q shape · R rotate · F fly · Space up · Shift down<br>hold Ctrl to run (or double-tap W) · C sneak/crouch · P or middle-click copy block · H home · Esc free cursor</p>
 <p><b>Phone:</b> left side move · right side look · use the on-screen buttons</p>
 <p>Place onto a door to open it. Break water with the bucket's source block to remove it.<br>You can dig as much as you want. Flowers don't count. Your builds save in this browser. Press C to sneak. Online 2-player mode needs an internet connection.</p>
 <button id="go">START</button>
@@ -384,7 +386,8 @@ function update(dt){
   const l=Math.hypot(f,s);if(l>1){f/=l;s/=l}
   const was=wet;wet=inWater(P.x,P.y,P.z);if(wet&&!was)SFX.splash();
   if(!keys.KeyW&&!keys.ArrowUp)sprint=false;
-  const v=(P.fly?(sprint?18:11):wet?2.6:sneak?2.1:sprint?6.8:4.5)*dt,sn=Math.sin(P.yaw),cs=Math.cos(P.yaw);
+  const running=sprint||keys.ControlLeft||keys.ControlRight;
+  const v=(P.fly?(running?18:11):wet?2.6:sneak?2.1:running?6.8:4.5)*dt,sn=Math.sin(P.yaw),cs=Math.cos(P.yaw);
   slide((sn*f+cs*s)*v,0);slide(0,(-cs*f+sn*s)*v);
   const up=keys.Space||touchUp,dn=keys.ShiftLeft||touchDown;
   if(P.fly)P.vy=((up?1:0)-(dn?1:0))*7;else if(wet)P.vy=up?3.5:Math.max(P.vy-8*dt,-2);
@@ -511,6 +514,7 @@ const autoStartTimer=setInterval(()=>{
 },1000);
 function startGame(){if(playing)return;clearInterval(autoStartTimer);initAudio();$('help').style.display='none';playing=true;document.activeElement.blur();resize()}
 $('go').onclick=startGame;
+$('skiphelp').onclick=startGame;
 addEventListener('keydown',e=>{if(e.code==='KeyC'&&!e.repeat){sneak=!sneak;note(sneak?'Sneaking: on':'Sneaking: off')}});
 addEventListener('keydown',e=>{if(!playing)return;
   if(e.code==='KeyI'||(e.code==='Escape'&&invOpen)){if(!e.repeat)openInv(!invOpen);return}
