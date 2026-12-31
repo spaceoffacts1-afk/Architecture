@@ -504,7 +504,7 @@ function slide(dx,dz){if(!dx&&!dz)return;
 function update(dt){
   let observerChanged=false;for(const p of built.values())if(p.n==='Observer'&&p.pulse>0){p.pulse=Math.max(0,p.pulse-dt);observerChanged=true}if(observerChanged)rebuild();
   const ox=P.x,oz=P.z;
-  let f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-joy.y,s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+joy.x;
+  let f=(keys.KeyW||keys.w||keys.ArrowUp||keys.arrowup?1:0)-(keys.KeyS||keys.s||keys.ArrowDown||keys.arrowdown?1:0)-joy.y,s=(keys.KeyD||keys.d?1:0)-(keys.KeyA||keys.a?1:0)+joy.x;
   if(keys.ArrowLeft)P.yaw-=2*dt;if(keys.ArrowRight)P.yaw+=2*dt;
   const l=Math.hypot(f,s);if(l>1){f/=l;s/=l}
   const was=wet;wet=inWater(P.x,P.y,P.z);if(wet&&!was)SFX.splash();
@@ -560,6 +560,7 @@ function place(){
   SFX.place(it);changed(c);if(netHost||netReady)netSend({type:'place',k,p,c})
 }
 function destroy(){const h=aim();if(!h)return;const c=h.c,k=key(...c),p=built.get(k);
+  if(p&&p.n==='Redstone lever'){p.on=!p.on;SFX.click();changed(c);note(p.on?'Redstone: ON':'Redstone: OFF');return}
   if(p){built.delete(k);const it=byName[p.n];SFX.remove(it);burst(c,it.t);
     if(p.s===DOOR&&it.kind==='block'){const k2=key(c[0],c[1]+(p.h?-1:1),c[2]),q=built.get(k2);if(q&&q.s===DOOR&&q.h!==p.h)built.delete(k2)}
     changed(c);if(netHost||netReady)netSend({type:'break',k,c,dig:false});return}
@@ -664,6 +665,7 @@ document.addEventListener('keydown',e=>{
   if(invOpen)return;
   if(movementCodes.has(code)){
     keys[code]=true;
+    if(e.key)keys[e.key.toLowerCase()]=true;
     e.preventDefault();
   }
   if(e.repeat)return;
@@ -673,7 +675,7 @@ document.addEventListener('keydown',e=>{
   if(code==='KeyQ'){shape=(shape+1)%SHAPES.length;paint()}
   if(/^Digit[1-9]$/.test(code)&&code!=='Digit6'){slot=+code[5]-1;paint()}
 },true);
-document.addEventListener('keyup',e=>{keys[normalizedCode(e)]=false},true);
+document.addEventListener('keyup',e=>{keys[normalizedCode(e)]=false;if(e.key)keys[e.key.toLowerCase()]=false},true);
 addEventListener('blur',()=>clearInput());
 addEventListener('wheel',e=>{if(playing&&!invOpen){slot=(slot+(e.deltaY>0?1:8))%9;paint()}});
 const look=(dx,dy,k)=>{P.yaw+=dx*k;P.pitch=Math.max(-1.5,Math.min(1.5,P.pitch-dy*k))};
