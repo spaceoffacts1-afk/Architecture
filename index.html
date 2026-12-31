@@ -44,7 +44,7 @@ body.touch .slot{width:36px;height:36px;padding:3px}
 <div id="bar"><div id="label"></div><div id="hot"></div></div>
 <div id="inv"><div id="panel"><header><span>Inventory</span><button id="close">Close (I)</button></header><div id="scroll"><h3>SHAPE (for building blocks)</h3><div id="shapes"></div><div id="list"></div></div></div></div>
 <div id="help">
-<h1>TIMBER ISLE</h1><p>Build, dig and explore. Find the mines, village, pyramid and more. Now with online 2-player rooms.</p>
+<h1>TIMBER ISLE</h1><p>Build, dig and explore. Find the mines, village, pyramid and more. The game starts automatically after a 15-second countdown.</p>
 <p><b>Laptop:</b> WASD move · drag (or captured mouse) to look · left-click place · right-click or X break<br>
 I inventory · 1-9 hotbar · Q shape · R rotate · F fly · Space up · Shift down<br>double-tap W sprint · C sneak/crouch · P or middle-click copy block · H home · Esc free cursor</p>
 <p><b>Phone:</b> left side move · right side look · use the on-screen buttons</p>
@@ -502,7 +502,16 @@ let armed=0;$('clear').onclick=()=>{const b=$('clear');if(!armed){b.textContent=
   for(const k of ['timberIsle3','timberDug3','timberPick'])try{localStorage[k]='[]'}catch(e){}
   location.reload()};
 $('q').onclick=()=>{$('help').style.display='flex';playing=false;clearInput();if(document.pointerLockElement)document.exitPointerLock()};
-$('go').onclick=()=>{initAudio();$('help').style.display='none';playing=true;document.activeElement.blur();resize()};
+let autoStartSeconds=15;
+$('go').textContent='Starting in '+autoStartSeconds+' seconds…';
+const autoStartTimer=setInterval(()=>{
+  autoStartSeconds--;
+  if(autoStartSeconds>0){$('go').textContent='Starting in '+autoStartSeconds+' seconds…';return}
+  clearInterval(autoStartTimer);
+  startGame();
+},1000);
+function startGame(){if(playing)return;clearInterval(autoStartTimer);initAudio();$('help').style.display='none';playing=true;document.activeElement.blur();resize()}
+$('go').onclick=startGame;
 addEventListener('keydown',e=>{if(e.code==='KeyC'&&!e.repeat){sneak=!sneak;note(sneak?'Sneaking: on':'Sneaking: off')}});
 addEventListener('keydown',e=>{if(!playing)return;
   if(e.code==='KeyI'||(e.code==='Escape'&&invOpen)){if(!e.repeat)openInv(!invOpen);return}
