@@ -561,7 +561,7 @@ function netSetup(conn){
     if(netHost)netSend({type:'snapshot',blocks:[...built],dug:[...dug]});
   });
   conn.on('data',d=>{
-    if(d?.type==='pos'){netRemote=d;return}
+    if(d?.type==='pos'){netRemote=d;if(netHost)netSend(d);return}
     if(netHost){netApplyEdit(d);netSend(d)}
     else netApplyEdit(d);
   });
