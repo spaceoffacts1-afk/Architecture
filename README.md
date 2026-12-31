@@ -1,20 +1,26 @@
-# Timber Isle
+# Timber Isle — Enhanced Edition
 
-A lightweight 3D building sandbox for laptops and phones. One HTML file, no libraries, no build step.
+A lightweight WebGL building sandbox for laptops and phones. The game is served as one HTML file.
 
-- 49 building blocks, including 14 exterior finishes, in 9 shapes, chosen from a pop-up inventory (press I)
-- Water bucket with flowing water, torches, and four flowers
-- Large island with mines, a village, a pyramid, a watchtower, ruins, a temple, lakes, a desert and snowy hills
-- Dig up to 100 world blocks (flowers don't count)
-- Day and night cycle with torchlight, shaded ground, sprint, copy block and go home
-- Low, medium and high graphics settings
-- Builds save automatically in your browser
+## Features
+- Expanded 224 × 224 island with terrain, village, mines, pyramid, ruins, lakes and snow/desert regions
+- 67+ buildable items, including Light Quartz, Deepslate, Amethyst, Prismarine, Cherry Wood and Mangrove Wood
+- Nine construction shapes, inventory, hotbar, doors, water and torches
+- Minecraft-style selected-block outline
+- Online two-player room mode using PeerJS (internet required)
+- Day/night cycle, dynamic lighting, fog, clouds, water, sound effects and automatic local saves
+- Sneak/crouch toggle (C), sprint, fly and mobile touch controls
+- Low, medium and high graphics modes for different hardware
 
 ## Controls
-- Laptop: WASD move, drag or captured mouse to look, left-click place, right-click or X break, I inventory, 1-9 hotbar, Q shape, R rotate, F fly, Space up, Shift down, double-tap W sprint, P copy block, H home
-- Phone: left side moves, right side looks, on-screen buttons
+- Laptop: WASD move, mouse drag/captured mouse look, left-click place, right-click or X break
+- I inventory, 1–9 hotbar, Q shape, R rotate, F fly, Space jump/up, Shift down, C sneak, P copy block, H home, Esc free cursor
+- Phone: left side moves, right side looks, on-screen action buttons
+- Multiplayer: press **Online 2P**, enter the same room name on both devices, Host on one device and Join on the other
 
-## Put it online with GitHub Pages
-1. Create a public repository and upload `index.html` and `README.md`.
-2. Settings > Pages > Deploy from a branch > `main` and `/ (root)` > Save.
-3. After a minute or two it is at `https://YOUR-USERNAME.github.io/REPO-NAME/`.
+## Publish with GitHub Pages
+In the repository, open **Settings → Pages → Deploy from a branch**, choose **main** and **/(root)**, then save. Once GitHub Pages finishes deploying, open:
+
+https://spaceoffacts1-afk.github.io/Architecture/
+
+Multiplayer requires internet access and the PeerJS signalling service. The host's world edits are synchronized to the joining player.
