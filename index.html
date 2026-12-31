@@ -137,7 +137,7 @@ item('Poppy','', 'flower','#e0322c','flower');item('Dandelion','','flower','#f6d
 function specialItem(name,t,kind){const it={name,t,kind};ITEMS.push(it);byName[name]=it;return it}
 specialItem('Redstone dust',byName['Red concrete'].t,'dust');
 specialItem('Redstone lever',byName['Dark wood'].t,'lever');
-specialItem('Redstone lamp',byName['Red concrete'].t,'redstoneLamp');
+specialItem('Redstone lamp',byName['Red concrete'].t,'block').redstoneLamp=true;
 /* world-only tiles */
 const FLAME=tile('','flame'),PATH=tile('#c2a878','rough'),PINK=tile('#ee9ca4','flat'),BEDROCK=tile('#444','cobble');
 const COAL=tile('#8c8c88','ore','#222'),IRONORE=tile('#8c8c88','ore','#d8a47c'),GOLDORE=tile('#8c8c88','ore','#f7cf2e'),DIAORE=tile('#8c8c88','ore','#4ce6e0');
@@ -360,7 +360,7 @@ function addPiece(a,f,x,y,z,p){const it=byName[p.n];
   if(it.kind==='torch')return addTorch(a,f,x,y,z);
   if(it.kind==='dust'){addBox(a,x,y,z,B(.06,.025,.06,.94,.065,.94),redstonePowered(x,y,z)?byName['Red concrete'].t:byName['Dark wood'].t);return}
   if(it.kind==='lever'){addBox(a,x,y,z,B(.35,0,.35,.65,.18,.65),byName['Polished stone'].t);addBox(a,x,y,z,p.on?B(.44,.12,.44,.56,.48,.56):B(.44,.12,.44,.56,.78,.56),byName['Dark wood'].t);return}
-  if(it.kind==='redstoneLamp'){addBox(a,x,y,z,FULL[0],redstonePowered(x,y,z)?byName['Glowstone'].t:byName['Red concrete'].t);return}
+  if(it.redstoneLamp){addBox(a,x,y,z,FULL[0],redstonePowered(x,y,z)?byName['Glowstone'].t:byName['Red concrete'].t);return}
   if(it.kind==='flower')return addCross(a,x,y,z,it.t);
   const from=a.length;for(const b of boxes(p))addBox(a,x,y,z,b,it.t);
   if(it.glow)for(let i=from+5;i<a.length;i+=6)a[i]=1.25}
