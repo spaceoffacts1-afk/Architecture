@@ -80,7 +80,7 @@ I inventory · 1-9 hotbar · Q shape · R rotate · F fly · Space up · Shift d
 <script>
 "use strict";
 const $=id=>document.getElementById(id),cv=$('c');
-const gl=cv.getContext('webgl',{antialias:false,powerPreference:'low-power'});
+const gl=cv.getContext('webgl',{antialias:true,powerPreference:'high-performance'});
 if(!gl){$('help').innerHTML='<p>This browser has WebGL turned off, so the game cannot draw.<br>Update Chrome or Firefox and turn on hardware acceleration.</p>';throw new Error('no webgl')}
 
 /* ================= textures and items ================= */
@@ -106,7 +106,7 @@ function tile(base,style,extra){const i=tiles++,ox=(i%8)*64,oy=(i>>3)*64,c=AC2;
   else if(style==='panel'){speck(50,2,'#0001','#fff1');r(0,0,64,2,'#0005');r(0,0,2,64,'#0005');for(const[x,y]of[[8,8],[53,8],[8,53],[53,53]])r(x,y,3,3,'#0004')}
   else if(style==='layers'){speck(80,2,'#0001','#fff2');for(let y=6;y<64;y+=9)r(any(10),y,40+any(20),2,extra)}
   else if(style==='solar'){for(let x=3;x<64;x+=15)for(let y=3;y<64;y+=15){r(x,y,13,13,extra);r(x,y,13,2,'#fff3')}}
-  else if(style==='flower'){r(30,30,4,34,'#2f8a2a');r(22,48,10,5,'#2f8a2a');r(33,42,10,5,'#2f8a2a');r(22,14,20,20,extra);r(18,18,28,12,extra);r(28,20,8,8,'#ffe04a')}
+  else if(style==='flower'){r(25,19,14,14,extra);r(18,25,28,10,extra);r(29,14,7,28,extra);r(28,26,8,8,'#ffe04a');for(const[x,y]of[[20,20],[38,20],[20,36],[38,36]])r(x,y,6,6,extra)}
   else if(style==='torch'){r(0,0,64,64,'#8a5c2c');r(0,0,8,64,'#0004')}
   else if(style==='flame'){r(0,0,64,64,'#ffb21e');speck(40,8,'#ff5a10','#fff3a0')}
   return i}
@@ -283,8 +283,14 @@ function shadeTop(a,x,y,z){const n=a.length-36;
   for(let i=n;i<a.length;i+=6){const dx=a[i]>x?1:-1,dz=a[i+2]>z?1:-1;
     const s1=solidAt(x+dx,y+1,z)?1:0,s2=solidAt(x,y+1,z+dz)?1:0,c=solidAt(x+dx,y+1,z+dz)?1:0;
     a[i+5]*=1-.15*(s1&&s2?3:s1+s2+c)}}
-function addCross(a,x,y,z,t){for(const[p,q]of[[[.44,.44],[.56,.56]],[[.56,.44],[.44,.56]]])
-  quad(a,[[x+p[0],y,z+p[1]],[x+q[0],y,z+q[1]],[x+q[0],y+.55,z+q[1]],[x+p[0],y+.55,z+p[1]]],t,1,SQ)}
+function addCross(a,x,y,z,t){for(const[p,q]of[[[.40,.40],[.60,.60]],[[.60,.40],[.40,.60]]])
+  quad(a,[[x+p[0],y+.40,z+p[1]],[x+q[0],y+.40,z+q[1]],[x+q[0],y+.70,z+q[1]],[x+p[0],y+.70,z+p[1]]],t,1,SQ)}
+function addFlower(a,x,y,z,t){
+  addBox(a,x,y,z,B(.485,0,.485,.515,.49,.515),T('Grass'));
+  addBox(a,x,y,z,B(.35,.22,.46,.49,.29,.54),T('Leaves'));
+  addBox(a,x,y,z,B(.51,.31,.46,.65,.38,.54),T('Leaves'));
+  addCross(a,x,y,z,t);
+}
 function addTorch(a,f,x,y,z){addBox(a,x,y,z,B(.44,0,.44,.56,.5,.56),byName.Torch.t);addBox(f,x,y,z,B(.41,.5,.41,.59,.68,.59),FLAME)}
 
 const mk=()=>({b:gl.createBuffer(),n:0});
@@ -306,7 +312,7 @@ function buildChunk(c){const a=[],f=[],g=[];
       if(!isGround(x,y+1,z)){const m=a.length;addBox(a,x,y,z,B(0,1,0,1,1,1),t,q=>q[1]!==1,(y<h-3 ? .72 : 1)*(.96+((x*7+z*13)%5)*.02));if(a.length>m)shadeTop(a,x,y,z)}}}
   for(const k of c.nat){const t=nature.get(k);if(t===undefined||built.has(k))continue;const[x,y,z]=k.split(',').map(Number);
     addBox(t===T('Glass')?g:a,x,y,z,FULL[0],t,n=>{const q=nature.get(key(x+n[0],y+n[1],z+n[2]));return q!==undefined&&q!==T('Glass')})}
-  for(const k of c.fl){const n=flora.get(k);if(!n||built.has(k))continue;const[x,y,z]=k.split(',').map(Number);if(isGround(x,y-1,z))addCross(a,x,y,z,T(n))}
+  for(const k of c.fl){const n=flora.get(k);if(!n||built.has(k))continue;const[x,y,z]=k.split(',').map(Number);if(isGround(x,y-1,z))addFlower(a,x,y,z,T(n))}
   for(const k of c.to){if(!torches.has(k)||built.has(k))continue;const[x,y,z]=k.split(',').map(Number);addTorch(a,f,x,y,z)}
   if(!c.m){c.m=mk();c.f=mk();c.g=mk()}upload(c.m,a);upload(c.f,f);upload(c.g,g)}
 function free(c){if(c.m){gl.deleteBuffer(c.m.b);gl.deleteBuffer(c.f.b);gl.deleteBuffer(c.g.b);c.m=c.f=c.g=null}}
@@ -508,7 +514,7 @@ let noteT;function note(t){const e=$('note');e.textContent=t;e.style.display='bl
 function count(){$('dug').textContent='Dug '+dug.size}
 
 /* ================= settings and controls ================= */
-const GFX=[['Low',48,800],['Medium',72,1152],['High',104,1600]];
+const GFX=[['Low',56,960],['Medium',88,1500],['High',120,2200]];
 let gfx=matchMedia('(pointer:coarse)').matches?1:0;const sg=read('timberGfx');if(GFX[sg])gfx=sg;
 function resize(){const s=Math.min(1,GFX[gfx][2]/Math.max(innerWidth,innerHeight));cv.width=innerWidth*s;cv.height=innerHeight*s;gl.viewport(0,0,cv.width,cv.height);
   const h=$('bar').offsetHeight;[['place',22],['break',18],['jump',104],['down',90]].forEach(([i,o])=>$(i).style.bottom=h+o+'px');$('stick').style.bottom=h+22+'px'}
