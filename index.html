@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Timber Isle</title>
+<title>Timber Isle — Enhanced Edition</title>
 <style>
 html,body{margin:0;height:100%;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font:13px system-ui,sans-serif;color:#fff;background:#8fd0f5}
 canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
@@ -27,7 +27,7 @@ button.on{border-color:#ffd54a;background:#7a5a12}
 #shapes{display:flex;flex-wrap:wrap;gap:4px}
 h1{margin:0;font-size:34px;color:#ffd54a;letter-spacing:4px}
 #go{font-size:16px;padding:12px 30px;background:#7a5a12;flex:none}
-#note{display:none;position:fixed;left:50%;top:38%;transform:translateX(-50%);background:#000b;padding:8px 14px;border-radius:6px;white-space:nowrap;pointer-events:none}
+#multi{position:fixed;right:8px;top:52px;z-index:6;background:#18222ddd;border:2px solid #ffffff55;border-radius:9px;padding:10px;display:none;gap:6px;align-items:center;flex-wrap:wrap;max-width:min(360px,95vw)}#multi input{width:110px;padding:7px;background:#111;color:#fff;border:1px solid #aaa;border-radius:5px}#multiStatus{font-size:11px;color:#cde9ff;width:100%}#note{display:none;position:fixed;left:50%;top:38%;transform:translateX(-50%);background:#000b;padding:8px 14px;border-radius:6px;white-space:nowrap;pointer-events:none}
 .t{position:fixed;display:none;width:58px;height:58px;border-radius:50%;padding:0;touch-action:none}
 body.touch .t{display:block}
 #place{right:12px;bottom:80px;width:70px;height:70px}#break{right:90px;bottom:76px}#jump{right:16px;bottom:162px}#down{right:82px;bottom:146px}
@@ -38,17 +38,17 @@ body.touch .slot{width:36px;height:36px;padding:3px}
 </head>
 <body>
 <canvas id="c"></canvas><div id="cross"></div><div id="stick"></div>
-<div id="top"><button id="invb">Inventory (I)</button><button id="fly">Fly: off (F)</button><button id="rot">Rotate (R)</button><button id="gfx"></button><button id="snd">Sound: on</button><button id="time">Time: Cycle</button><button id="pickb">Copy block (P)</button><button id="home">Home (H)</button><button id="clear">Reset world</button><button id="q">Help</button><button id="dug" tabindex="-1">Dug 0/100</button><button id="pos" tabindex="-1"></button></div>
+<div id="top"><button id="invb">Inventory (I)</button><button id="fly">Fly: off (F)</button><button id="rot">Rotate (R)</button><button id="gfx"></button><button id="snd">Sound: on</button><button id="time">Time: Cycle</button><button id="pickb">Copy block (P)</button><button id="home">Home (H)</button><button id="clear">Reset world</button><button id="q">Help</button><button id="dug" tabindex="-1">Dug 0/100</button><button id="pos" tabindex="-1"></button><button id="multib">Online 2P</button></div><div id="multi"><b>ONLINE MULTIPLAYER</b><input id="room" maxlength="24" placeholder="Room name"><button id="host">Host</button><button id="join">Join</button><button id="leave">Leave</button><span id="multiStatus">Share the same room name with a friend.</span></div>
 <div id="note"></div>
 <button class="t" id="place">PLACE</button><button class="t" id="break">BREAK</button><button class="t" id="jump">UP</button><button class="t" id="down">DOWN</button>
 <div id="bar"><div id="label"></div><div id="hot"></div></div>
 <div id="inv"><div id="panel"><header><span>Inventory</span><button id="close">Close (I)</button></header><div id="scroll"><h3>SHAPE (for building blocks)</h3><div id="shapes"></div><div id="list"></div></div></div></div>
 <div id="help">
-<h1>TIMBER ISLE</h1><p>Build, dig and explore. Find the mines, the village, the pyramid and more.</p>
+<h1>TIMBER ISLE</h1><p>Build, dig and explore. Find the mines, village, pyramid and more. Now with online 2-player rooms.</p>
 <p><b>Laptop:</b> WASD move · drag (or captured mouse) to look · left-click place · right-click or X break<br>
-I inventory · 1-9 hotbar · Q shape · R rotate · F fly · Space up · Shift down<br>double-tap W sprint · P or middle-click copy block · H home · Esc free cursor</p>
+I inventory · 1-9 hotbar · Q shape · R rotate · F fly · Space up · Shift down<br>double-tap W sprint · C sneak/crouch · P or middle-click copy block · H home · Esc free cursor</p>
 <p><b>Phone:</b> left side move · right side look · use the on-screen buttons</p>
-<p>Place onto a door to open it. Break water with the bucket's source block to remove it.<br>You can dig 100 world blocks. Flowers don't count. Your builds save in this browser.</p>
+<p>Place onto a door to open it. Break water with the bucket's source block to remove it.<br>You can dig 100 world blocks. Flowers don't count. Your builds save in this browser. Press C to sneak. Online 2-player mode needs an internet connection.</p>
 <button id="go">START</button>
 </div>
 <script>
@@ -102,7 +102,7 @@ item('Charred timber','#24201e','planks','#000');item('Cedar cladding','#a4592f'
 item('Slate','#414a52','layers','#2a3036');item('Dark brick','#46393a','brick','#77706c');item('White brick','#e2ded6','brick','#b4afa6');
 item('Sandstone','#d9c089','layers','#b69a62');item('Travertine','#ddd0b8','layers','#b9a88a');item('Concrete panel','#b4b4ae','panel');
 item('Black metal panel','#202428','panel');item('Corten steel','#8f4a26','rough');item('Copper cladding','#4f9d86','planks','#2f6b5a');
-item('Solar panel','#c8ccd0','solar','#14264f');item('Green wall','#2f6e2c','cobble','#66b04a');
+item('Solar panel','#c8ccd0','solar','#14264f');item('Green wall','#2f6e2c','cobble','#66b04a');item('Light quartz','#f5f2e9','brick','#ffffff');item('Polished granite','#b87968','metal');item('Andesite','#858b8c','rough');item('Mossy cobblestone','#667b59','cobble','#8eaa72');item('Deepslate','#34383e','cobble','#626b72');item('Copper block','#bd754c','metal');item('Amethyst','#8051b6','glow','#e3baff');item('Prismarine','#4e9d91','rough');item('Dark prismarine','#285e59','cobble','#4c9d89');item('Red sandstone','#b96942','brick','#e4a16e');item('Mud brick','#6d5142','brick','#9a7761');item('Bookshelf','#9b7045','wood');item('Crafting table','#9a6b3d','wood');item('Furnace','#686b70','cobble');item('Basalt','#44484c','rough');item('Packed ice','#9ed9ed','glass','#e4fbff');item('Cherry wood','#d88f9b','wood');item('Mangrove wood','#784a3e','wood');
 const BLOCKS=ITEMS.length;
 item('Water bucket','#2f74d0','water','','water');
 item('Torch','#8a5c2c','torch','','torch');
@@ -130,7 +130,7 @@ function boxes(p){const it=byName[p.n];
 const passable=p=>{const k=byName[p.n].kind;return k!=='block'};
 
 /* ================= world ================= */
-const N=192,TOP=32,BOTTOM=-8,SEA=2,LAKE=3.7,CH=16,LIMIT=100,MID=96;
+const N=224,TOP=32,BOTTOM=-8,SEA=2,LAKE=3.7,CH=16,LIMIT=100,MID=112;
 const key=(x,y,z)=>x+','+y+','+z;
 let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
 /* the middle keeps the same shape as the earlier map, so old builds still fit */
@@ -384,7 +384,7 @@ function update(dt){
   const l=Math.hypot(f,s);if(l>1){f/=l;s/=l}
   const was=wet;wet=inWater(P.x,P.y,P.z);if(wet&&!was)SFX.splash();
   if(!keys.KeyW&&!keys.ArrowUp)sprint=false;
-  const v=(P.fly?(sprint?18:11):wet?2.6:sprint?6.8:4.5)*dt,sn=Math.sin(P.yaw),cs=Math.cos(P.yaw);
+  const v=(P.fly?(sprint?18:11):wet?2.6:sneak?2.1:sprint?6.8:4.5)*dt,sn=Math.sin(P.yaw),cs=Math.cos(P.yaw);
   slide((sn*f+cs*s)*v,0);slide(0,(-cs*f+sn*s)*v);
   const up=keys.Space||touchUp,dn=keys.ShiftLeft||touchDown;
   if(P.fly)P.vy=((up?1:0)-(dn?1:0))*7;else if(wet)P.vy=up?3.5:Math.max(P.vy-8*dt,-2);
@@ -399,7 +399,7 @@ function rayBox(o,d,b,c){let near=-1e9,far=1e9,n;
     let a=(lo-o[i])/d[i],z=(hi-o[i])/d[i];if(a>z)[a,z]=[z,a];
     if(a>near){near=a;n=[0,0,0];n[i]=d[i]>0?-1:1}if(z<far)far=z}
   return near<=far&&near>0?{t:near,n}:undefined}
-const eye=()=>[P.x,P.y+1.45,P.z];
+const eye=()=>[P.x,P.y+(sneak?1.05:1.45),P.z];
 const dir=()=>[Math.sin(P.yaw)*Math.cos(P.pitch),Math.sin(P.pitch),-Math.cos(P.yaw)*Math.cos(P.pitch)];
 function aim(){
   const o=eye(),d=dir(),c=o.map(Math.floor),st=d.map(Math.sign),td=d.map(v=>Math.abs(1/v));
@@ -430,17 +430,17 @@ function place(){
   if(!passable(p)&&blocked(P.x,P.y,P.z)){built.delete(k);return}
   if(flora.delete(k))picked.add(k);
   if(p.s===DOOR&&it.kind==='block'&&c[1]+1<TOP&&!cell(c[0],c[1]+1,c[2])){const k2=key(c[0],c[1]+1,c[2]);built.set(k2,Object.assign({},p,{h:1}));if(blocked(P.x,P.y,P.z))built.delete(k2)}
-  SFX.place(it);changed(c)}
+  SFX.place(it);changed(c);if(netHost||netReady)netSend({type:'place',k,p,c})
 function destroy(){const h=aim();if(!h)return;const c=h.c,k=key(...c),p=built.get(k);
   if(p){built.delete(k);const it=byName[p.n];SFX.remove(it);burst(c,it.t);
     if(p.s===DOOR&&it.kind==='block'){const k2=key(c[0],c[1]+(p.h?-1:1),c[2]),q=built.get(k2);if(q&&q.s===DOOR&&q.h!==p.h)built.delete(k2)}
-    changed(c);return}
+    changed(c);if(netHost||netReady)netSend({type:'break',k,c,dig:false});return}
   /* flowers and torches found in the world are free to pick */
   if(!isGround(...c)&&!nature.has(k)){const n=flora.get(k)||(torches.has(k)?'Torch':'');if(!n)return;flora.delete(k);torches.delete(k);picked.add(k);SFX.remove(byName[n]);burst(c,byName[n].t);changed(c);return}
   if(c[1]===BOTTOM){SFX.no();note('That is bedrock');return}
   if(dug.size>=LIMIT){SFX.no();note('Digging limit reached: '+LIMIT+' blocks');return}
   const t=nature.has(k)?nature.get(k):ore.has(k)?ore.get(k):c[1]<heights[c[0]][c[2]]-4?STONE:DIRT;
-  dug.add(k);nature.delete(k);SFX.dig();burst(c,t);count();changed(c)}
+  dug.add(k);nature.delete(k);SFX.dig();burst(c,t);count();changed(c);if(netHost||netReady)netSend({type:'break',k,c,dig:true})
 
 /* ================= extras ================= */
 function pickBlock(){const h=aim();if(!h)return;const k=key(...h.c),p=built.get(k);
@@ -449,7 +449,7 @@ function pickBlock(){const h=aim();if(!h)return;const k=key(...h.c),p=built.get(
   if(!n)return;const i=hot.indexOf(n);if(i>=0)slot=i;else hot[slot]=n;
   if(p&&byName[n].kind==='block')shape=p.s;SFX.click();paint()}
 function goHome(){P.x=96.5;P.z=104.5;P.y=4;while(blocked(P.x,P.y,P.z)&&P.y<TOP)P.y++;P.vy=0;P.yaw=0;SFX.click()}
-let sprint=false,lastW=0;
+let sprint=false,lastW=0,sneak=false;
 
 /* ================= inventory and hotbar ================= */
 const HOTDEF=['Oak wood','White concrete','Black concrete','Glass','Quartz','Stone','Water bucket','Torch','Poppy'];
@@ -501,6 +501,7 @@ let armed=0;$('clear').onclick=()=>{const b=$('clear');if(!armed){b.textContent=
   location.reload()};
 $('q').onclick=()=>{$('help').style.display='flex';playing=false;clearInput();if(document.pointerLockElement)document.exitPointerLock()};
 $('go').onclick=()=>{initAudio();$('help').style.display='none';playing=true;document.activeElement.blur();resize()};
+addEventListener('keydown',e=>{if(e.code==='KeyC'&&!e.repeat){sneak=!sneak;note(sneak?'Sneaking: on':'Sneaking: off')}});
 addEventListener('keydown',e=>{if(!playing)return;
   if(e.code==='KeyI'||(e.code==='Escape'&&invOpen)){if(!e.repeat)openInv(!invOpen);return}
   if(invOpen)return;
@@ -538,6 +539,60 @@ addEventListener('contextmenu',e=>e.preventDefault());
 function hold(id,down,end){const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();down()});if(end)for(const n of['pointerup','pointercancel','pointerleave'])b.addEventListener(n,end)}
 hold('place',place);hold('break',destroy);hold('jump',()=>touchUp=true,()=>touchUp=false);hold('down',()=>touchDown=true,()=>touchDown=false);
 if(matchMedia('(pointer:coarse)').matches)document.body.classList.add('touch');
+
+/* ================= online two-player mode =================
+   PeerJS public cloud signalling. Both players need internet access.
+*/
+let netPeer=null,netConn=null,netHost=false,netReady=false,netRemote=null,netTick=0,netApplying=false;
+const netStatus=m=>{$('multiStatus').textContent=m};
+function netSend(data){if(netConn&&netConn.open)try{netConn.send(data)}catch(e){}}
+function netApplyEdit(d){
+  if(!d||netApplying)return;netApplying=true;
+  try{
+    if(d.type==='place'&&d.p){built.set(d.k,d.p);changed(d.c)}
+    else if(d.type==='break'){built.delete(d.k);if(d.dig){dug.add(d.k);nature.delete(d.k)}changed(d.c)}
+    else if(d.type==='snapshot'&&Array.isArray(d.blocks)){built=new Map(d.blocks);if(Array.isArray(d.dug))for(const k of d.dug)dug.add(k);rebuild();count()}
+  }finally{netApplying=false}
+}
+function netSetup(conn){
+  netConn=conn;
+  conn.on('open',()=>{
+    netReady=true;netStatus('Connected! Two players online.');
+    if(netHost)netSend({type:'snapshot',blocks:[...built],dug:[...dug]});
+  });
+  conn.on('data',d=>{
+    if(d?.type==='pos'){netRemote=d;return}
+    if(netHost){netApplyEdit(d);netSend(d)}
+    else netApplyEdit(d);
+  });
+  conn.on('close',()=>{netReady=false;netRemote=null;netStatus('Friend disconnected.')});
+  conn.on('error',e=>netStatus('Connection error: '+e.type));
+}
+async function netLoad(){
+  if(window.Peer)return true;
+  return new Promise(resolve=>{const sc=document.createElement('script');sc.src='https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';sc.onload=()=>resolve(!!window.Peer);sc.onerror=()=>resolve(false);document.head.appendChild(sc)});
+}
+async function netStart(host){
+  const room=$('room').value.trim().toLowerCase().replace(/[^a-z0-9-]/g,'').slice(0,20);
+  if(!room){netStatus('Enter a room name first.');return}
+  netStatus('Connecting to multiplayer service…');
+  if(!await netLoad()){netStatus('Could not load PeerJS. Check internet access.');return}
+  if(netPeer)try{netPeer.destroy()}catch(e){}
+  netHost=host;netReady=false;netRemote=null;
+  const id='timber-isle-'+room;
+  try{
+    netPeer=new Peer(host?id:undefined);
+    netPeer.on('open',()=>{
+      if(host)netStatus('Room created: '+room+'. Friend can join now.');
+      else{netStatus('Joining room '+room+'…');netSetup(netPeer.connect(id,{reliable:true}));}
+    });
+    netPeer.on('connection',conn=>{if(host&&!netConn)netSetup(conn);else conn.close()});
+    netPeer.on('error',e=>netStatus(e.type==='unavailable-id'?'Room name is already in use. Try another.':e.type==='peer-unavailable'?'Room not found. Ask the host to create it first.':'Multiplayer: '+e.type));
+  }catch(e){netStatus('Could not start multiplayer: '+e.message)}
+}
+$('multib').onclick=()=>{$('multi').style.display=$('multi').style.display==='flex'?'none':'flex'};
+$('host').onclick=()=>netStart(true);$('join').onclick=()=>netStart(false);
+$('leave').onclick=()=>{if(netPeer)netPeer.destroy();netPeer=null;netConn=null;netRemote=null;netReady=false;netStatus('Disconnected.')};
 
 /* ================= draw ================= */
 function matrix(){const e=eye(),f=dir(),a=cv.width/cv.height,t=1/Math.tan(.62),n=.1,far=420;
@@ -578,12 +633,20 @@ function render(){
   movingMesh();draw(moving,1);draw(solid,1);draw(anim,1,2);
   gl.uniform1f(uV,260);draw(clouds,1,3,(clock*.8)%80-40);gl.uniform1f(uV,view);
   gl.enable(gl.BLEND);gl.depthMask(false);draw(water,.86,1);draw(placedWater,.7,1);draw(glass,1);for(const c of seen)draw(c.g,1);
+  const hit=playing&&!invOpen?aim():null;
   const c=playing&&!invOpen&&target();
-  if(c){const a=[];addPiece(a,a,...c,piece());upload(ghost,a,true);draw(ghost,.45)}
+  if(c){const a=[];addPiece(a,a,...c,piece());upload(ghost,a,true);draw(ghost,.32)}
+  /* Minecraft-style selected-block outline: twelve thin edge bars around the aimed voxel. */
+  if(hit){const [x,y,z]=hit.c,edge=.018,lo=-.012,hi=1.012,a=[];
+    for(const yy of [lo,hi])for(const zz of [lo,hi])addBox(a,x,y,z,B(lo,yy,zz,hi,yy+edge,zz+edge),byName['White concrete'].t);
+    for(const yy of [lo,hi])for(const xx of [lo,hi])addBox(a,x,y,z,B(xx,yy,lo,xx+edge,yy+edge,hi),byName['White concrete'].t);
+    for(const xx of [lo,hi])for(const zz of [lo,hi])addBox(a,x,y,z,B(xx,lo,zz,xx+edge,hi,zz+edge),byName['White concrete'].t);
+    upload(ghost,a,true);draw(ghost,1)}
+  if(netRemote&&Number.isFinite(netRemote.x)){const a=[];addBox(a,netRemote.x-.28,netRemote.y-.15,netRemote.z-.28,B(0,0,0,.56,1.65,.56),byName['Blue concrete'].t);upload(solid,a,true);draw(solid,1)}
   gl.depthMask(true);gl.disable(gl.BLEND)}
 paint();count();resize();rebuild();
 let last=0;
-function loop(t){requestAnimationFrame(loop);if(t-last<30&&gfx===0)return;if(t-last<15)return;const dt=Math.min(.05,(t-last)/1000);last=t;clock+=dt;if(playing&&!invOpen)dayT=(dayT+dt/480)%1;stepAnimals(dt);if(playing&&!invOpen)update(dt);render()}
+function loop(t){requestAnimationFrame(loop);if(t-last<30&&gfx===0)return;if(t-last<15)return;const dt=Math.min(.05,(t-last)/1000);last=t;clock+=dt;if(playing&&!invOpen)dayT=(dayT+dt/480)%1;stepAnimals(dt);if(playing&&!invOpen)update(dt);if(netReady&&t-netTick>100){netTick=t;netSend({type:'pos',x:P.x,y:P.y,z:P.z,yaw:P.yaw})}render()}
 requestAnimationFrame(loop);
 </script>
 </body>
