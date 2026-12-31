@@ -591,6 +591,7 @@ if(matchMedia('(pointer:coarse)').matches)document.body.classList.add('touch');
 */
 let netPeer=null,netConn=null,netHost=false,netReady=false,netRemote=null,netTick=0,netApplying=false,netTimer=0;
 const netStatus=m=>{$('multiStatus').textContent=m};
+function netClearTimer(){if(netTimer){clearTimeout(netTimer);netTimer=0}}
 function netSend(data){if(netConn&&netConn.open)try{netConn.send(data)}catch(e){}}
 function netApplyEdit(d){
   if(!d||netApplying)return;netApplying=true;
@@ -601,47 +602,92 @@ function netApplyEdit(d){
   }finally{netApplying=false}
 }
 function netSetup(conn){
-  netConn=conn;
+  if(netConn&&netConn!==conn){try{conn.close()}catch(e){}return}
+  netConn=conn;netReady=false;netStatus('Connection found. Establishing game link…');netClearTimer();
+  netTimer=setTimeout(()=>{
+    if(!netReady){try{conn.close()}catch(e){}if(netConn===conn)netConn=null;netStatus('Connection timed out. Check both devices’ internet and try again.')}
+    netClearTimer();
+  },25000);
   conn.on('open',()=>{
-    clearTimeout(netTimer);netTimer=0;
-    netReady=true;netStatus('Connected! Two players online.');
+    if(netConn!==conn)return;
+    netClearTimer();netReady=true;netStatus('Connected! Two players online.');
     if(netHost)netSend({type:'snapshot',blocks:[...built],dug:[...dug]});
   });
   conn.on('data',d=>{
+    if(!netReady)return;
     if(d?.type==='pos'){netRemote=d;if(netHost)netSend(d);return}
-    if(netHost){netApplyEdit(d);netSend(d)}
-    else netApplyEdit(d);
+    if(netHost){netApplyEdit(d);netSend(d)}else netApplyEdit(d);
   });
-  conn.on('close',()=>{clearTimeout(netTimer);netTimer=0;netReady=false;netRemote=null;netStatus('Friend disconnected.')});
-  conn.on('error',e=>{clearTimeout(netTimer);netTimer=0;netReady=false;netStatus('Connection error: '+e.type)});
+  conn.on('close',()=>{
+    if(netConn!==conn)return;
+    netClearTimer();netConn=null;netReady=false;netRemote=null;netStatus('Friend disconnected.');
+  });
+  conn.on('error',e=>{
+    if(netConn!==conn)return;
+    netClearTimer();netReady=false;netStatus('Connection error: '+(e?.type||e?.message||'unknown')+'. Try leaving and joining again.');
+  });
 }
 async function netLoad(){
   if(window.Peer)return true;
-  return new Promise(resolve=>{const sc=document.createElement('script');sc.src='https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';sc.onload=()=>resolve(!!window.Peer);sc.onerror=()=>resolve(false);document.head.appendChild(sc)});
+  return new Promise(resolve=>{
+    const sc=document.createElement('script');sc.src='https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
+    sc.onload=()=>resolve(!!window.Peer);sc.onerror=()=>resolve(false);document.head.appendChild(sc);
+  });
 }
 async function netStart(host){
   const room=$('room').value.trim().toLowerCase().replace(/[^a-z0-9-]/g,'').slice(0,20);
   if(!room){netStatus('Enter a room name first.');return}
-  netStatus('Connecting to multiplayer service…');
-  if(!await netLoad()){netStatus('Could not load PeerJS. Check internet access.');return}
-  if(netPeer)try{netPeer.destroy()}catch(e){}
-  if(netConn)try{netConn.close()}catch(e){}
-  clearTimeout(netTimer);netConn=null;netHost=host;netReady=false;netRemote=null;
+  netLeave('Starting multiplayer…');netHost=host;netStatus('Loading multiplayer service…');
+  if(!await netLoad()){netStatus('Could not load PeerJS. Check internet access or disable content blockers.');return}
   const id='timber-isle-'+room;
-  netTimer=setTimeout(()=>{netStatus(host?'Hosting timed out. Try again.':'Join timed out. Check the room name and internet, then try again.');if(netPeer)try{netPeer.destroy()}catch(e){}netPeer=null;netConn=null;netReady=false;netRemote=null;},18000);
   try{
-    netPeer=new Peer(host?id:undefined);
-    netPeer.on('open',()=>{
-      if(host){clearTimeout(netTimer);netTimer=0;netStatus('Room created: '+room+'. Friend can join now.')}
-      else{netStatus('Joining room '+room+'…');netSetup(netPeer.connect(id,{reliable:true}));}
+    const peer=new Peer(host?id:undefined,{host:'0.peerjs.com',port:443,path:'/',secure:true});
+    netPeer=peer;
+    netTimer=setTimeout(()=>{
+      if(netPeer!==peer)return;
+      netStatus(host?'Could not create the room. The multiplayer server did not respond.':'Still joining… the server is taking too long. Try again or check the room name.');
+      try{peer.destroy()}catch(e){}netPeer=null;netConn=null;netReady=false;netRemote=null;netClearTimer();
+    },25000);
+    peer.on('open',()=>{
+      if(netPeer!==peer)return;
+      netClearTimer();
+      if(host)netStatus('Room created: '+room+'. Keep this open while your friend joins.');
+      else{
+        netStatus('Joining room '+room+'…');
+        const conn=peer.connect(id,{reliable:true,serialization:'json'});
+        if(!conn){netStatus('Could not start the connection. Please try again.');return}
+        netSetup(conn);
+      }
     });
-    netPeer.on('connection',conn=>{if(host&&!netConn)netSetup(conn);else conn.close()});
-    netPeer.on('error',e=>{clearTimeout(netTimer);netTimer=0;netReady=false;netStatus(e.type==='unavailable-id'?'Room name is already in use. Try another.':e.type==='peer-unavailable'?'Room not found. Ask the host to create it first.':'Multiplayer: '+e.type)});
-  }catch(e){netStatus('Could not start multiplayer: '+e.message)}
+    peer.on('connection',conn=>{
+      if(netPeer!==peer||!host){try{conn.close()}catch(e){}return}
+      if(netConn&&!netConn.open){try{netConn.close()}catch(e){}}
+      if(netConn&&netReady){try{conn.close()}catch(e){}return}
+      netSetup(conn);
+    });
+    peer.on('error',e=>{
+      if(netPeer!==peer)return;
+      netClearTimer();netReady=false;
+      const msg=e?.type==='unavailable-id'?'That room name is already being used. Choose a different room name.':
+        e?.type==='peer-unavailable'?'Room not found. Ask the host to create it first, then join.':
+        e?.type==='network'?'Multiplayer server/network error. Check internet on both devices and try again.':
+        'Multiplayer error: '+(e?.type||e?.message||'unknown');
+      netStatus(msg);
+      if(netConn)try{netConn.close()}catch(err){}
+      try{peer.destroy()}catch(err){}
+      netPeer=null;netConn=null;netRemote=null;netReady=false;
+    });
+    peer.on('disconnected',()=>{
+      if(netPeer===peer)netStatus('Disconnected from multiplayer server. Press Host or Join to reconnect.');
+    });
+  }catch(e){netClearTimer();netStatus('Could not start multiplayer: '+e.message);netPeer=null}
 }
 $('multib').onclick=()=>{$('multi').style.display=$('multi').style.display==='flex'?'none':'flex'};
 $('host').onclick=()=>netStart(true);$('join').onclick=()=>netStart(false);
-function netLeave(message='Disconnected.'){clearTimeout(netTimer);netTimer=0;if(netConn)try{netConn.close()}catch(e){}if(netPeer)try{netPeer.destroy()}catch(e){}netPeer=null;netConn=null;netRemote=null;netReady=false;netStatus(message)}
+function netLeave(message='Disconnected.'){
+  netClearTimer();if(netConn)try{netConn.close()}catch(e){}if(netPeer)try{netPeer.destroy()}catch(e){}
+  netPeer=null;netConn=null;netRemote=null;netReady=false;netStatus(message);
+}
 $('leave').onclick=()=>netLeave();
 $('multiClose').onclick=()=>{netLeave('Connection cancelled.');$('multi').style.display='none'};
 
