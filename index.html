@@ -547,7 +547,7 @@ const autoStartTimer=setInterval(()=>{
 function startGame(){if(playing)return;clearInterval(autoStartTimer);initAudio();$('help').style.display='none';playing=true;document.activeElement.blur();resize()}
 $('go').onclick=startGame;
 $('skiphelp').onclick=startGame;
-function isTypingTarget(e){const t=e.target;return !!t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))}
+function isTypingTarget(e){const t=e.target,a=document.activeElement;return $('multi').style.display==='flex'||[t,a].some(n=>!!n&&(n.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(n.tagName)))}
 addEventListener('keydown',e=>{if(isTypingTarget(e))return;if(e.code==='KeyC'&&!e.repeat){sneak=!sneak;note(sneak?'Sneaking: on':'Sneaking: off')}});
 addEventListener('keydown',e=>{if(isTypingTarget(e)||!playing)return;
   if(e.code==='KeyI'||(e.code==='Escape'&&invOpen)){if(!e.repeat)openInv(!invOpen);return}
