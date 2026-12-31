@@ -38,7 +38,7 @@ body.touch .slot{width:36px;height:36px;padding:3px}
 </head>
 <body>
 <canvas id="c"></canvas><div id="cross"></div><div id="stick"></div>
-<div id="top"><button id="invb">Inventory (I)</button><button id="fly">Fly: off (F)</button><button id="rot">Rotate (R)</button><button id="gfx"></button><button id="snd">Sound: on</button><button id="time">Time: Cycle</button><button id="pickb">Copy block (P)</button><button id="home">Home (H)</button><button id="clear">Reset world</button><button id="q">Help</button><button id="dug" tabindex="-1">Dug 0/100</button><button id="pos" tabindex="-1"></button><button id="multib">Online 2P</button></div><div id="multi"><b>ONLINE MULTIPLAYER</b><input id="room" maxlength="24" placeholder="Room name"><button id="host">Host</button><button id="join">Join</button><button id="leave">Leave</button><span id="multiStatus">Share the same room name with a friend.</span></div>
+<div id="top"><button id="invb">Inventory (I)</button><button id="fly">Fly: off (F)</button><button id="rot">Rotate (R)</button><button id="gfx"></button><button id="snd">Sound: on</button><button id="time">Time: Cycle</button><button id="pickb">Copy block (P)</button><button id="home">Home (H)</button><button id="clear">Reset world</button><button id="q">Help</button><button id="dug" tabindex="-1">Dug 0</button><button id="pos" tabindex="-1"></button><button id="multib">Online 2P</button></div><div id="multi"><b>ONLINE MULTIPLAYER</b><input id="room" maxlength="24" placeholder="Room name"><button id="host">Host</button><button id="join">Join</button><button id="leave">Leave</button><span id="multiStatus">Share the same room name with a friend.</span></div>
 <div id="note"></div>
 <button class="t" id="place">PLACE</button><button class="t" id="break">BREAK</button><button class="t" id="jump">UP</button><button class="t" id="down">DOWN</button>
 <div id="bar"><div id="label"></div><div id="hot"></div></div>
@@ -48,7 +48,7 @@ body.touch .slot{width:36px;height:36px;padding:3px}
 <p><b>Laptop:</b> WASD move · drag (or captured mouse) to look · left-click place · right-click or X break<br>
 I inventory · 1-9 hotbar · Q shape · R rotate · F fly · Space up · Shift down<br>double-tap W sprint · C sneak/crouch · P or middle-click copy block · H home · Esc free cursor</p>
 <p><b>Phone:</b> left side move · right side look · use the on-screen buttons</p>
-<p>Place onto a door to open it. Break water with the bucket's source block to remove it.<br>You can dig 100 world blocks. Flowers don't count. Your builds save in this browser. Press C to sneak. Online 2-player mode needs an internet connection.</p>
+<p>Place onto a door to open it. Break water with the bucket's source block to remove it.<br>You can dig as much as you want. Flowers don't count. Your builds save in this browser. Press C to sneak. Online 2-player mode needs an internet connection.</p>
 <button id="go">START</button>
 </div>
 <script>
@@ -124,13 +124,13 @@ const DOOR=7;
 const spin=(b,r)=>{for(let i=0;i<r;i++)b=[1-b[5],b[1],b[0],1-b[2],b[4],b[3]];return b};
 function boxes(p){const it=byName[p.n];
   if(it.kind==='torch')return[B(.43,0,.43,.57,.6,.57)];
-  if(it.kind==='flower')return[B(.25,0,.25,.75,.7,.75)];
+  if(it.kind==='flower')return[B(.44,0,.44,.56,.55,.56)];
   if(it.kind==='water')return FULL;
   let l=SHAPES[p.s][1];if(p.s===DOOR&&p.o)l=[B(0,0,0,.16,1,1)];return l.map(b=>spin(b,p.r))}
 const passable=p=>{const k=byName[p.n].kind;return k!=='block'};
 
 /* ================= world ================= */
-const N=224,TOP=32,BOTTOM=-8,SEA=2,LAKE=3.7,CH=16,LIMIT=100,MID=112;
+const N=224,TOP=32,BOTTOM=-8,SEA=2,LAKE=3.7,CH=16,MID=112;
 const key=(x,y,z)=>x+','+y+','+z;
 let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
 /* the middle keeps the same shape as the earlier map, so old builds still fit */
@@ -220,7 +220,7 @@ const shift=(k,d)=>{const[x,y,z]=k.split(',').map(Number);return key(x+d,y,z+d)}
     b=old.map(([k,p])=>[shift(k,off),{s:OLDS[p.s],n:OLDN[p.m],r:p.r,h:p.h,o:p.o}]);
     d=(read(two?'timberDug2':'timberDug')||[]).map(k=>shift(k,off))}
   for(const[k,p]of b)if(p&&byName[p.n]&&SHAPES[p.s]){built.set(k,p);nature.delete(k);flora.delete(k)}
-  for(const k of d||[])if(dug.size<LIMIT){dug.add(k);nature.delete(k)}
+  for(const k of d||[]){dug.add(k);nature.delete(k)}
   for(const k of read('timberPick')||[]){picked.add(k);flora.delete(k);torches.delete(k)}
 })();
 const original={nature:new Map(nature),flora:new Map(flora),torches:new Map(torches)};
@@ -257,8 +257,8 @@ function shadeTop(a,x,y,z){const n=a.length-36;
   for(let i=n;i<a.length;i+=6){const dx=a[i]>x?1:-1,dz=a[i+2]>z?1:-1;
     const s1=solidAt(x+dx,y+1,z)?1:0,s2=solidAt(x,y+1,z+dz)?1:0,c=solidAt(x+dx,y+1,z+dz)?1:0;
     a[i+5]*=1-.15*(s1&&s2?3:s1+s2+c)}}
-function addCross(a,x,y,z,t){for(const[p,q]of[[[.1,.1],[.9,.9]],[[.1,.9],[.9,.1]]])
-  quad(a,[[x+p[0],y,z+p[1]],[x+q[0],y,z+q[1]],[x+q[0],y+.8,z+q[1]],[x+p[0],y+.8,z+p[1]]],t,1,SQ)}
+function addCross(a,x,y,z,t){for(const[p,q]of[[[.44,.44],[.56,.56]],[[.56,.44],[.44,.56]]])
+  quad(a,[[x+p[0],y,z+p[1]],[x+q[0],y,z+q[1]],[x+q[0],y+.55,z+q[1]],[x+p[0],y+.55,z+p[1]]],t,1,SQ)}
 function addTorch(a,f,x,y,z){addBox(a,x,y,z,B(.44,0,.44,.56,.5,.56),byName.Torch.t);addBox(f,x,y,z,B(.41,.5,.41,.59,.68,.59),FLAME)}
 
 const mk=()=>({b:gl.createBuffer(),n:0});
@@ -346,8 +346,8 @@ const uM=uni('m'),uE=uni('eye'),uA=uni('al'),uT=uni('time'),uO=uni('mode'),uD=un
 [aP,aT,aL].forEach(a=>gl.enableVertexAttribArray(a));
 gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,atlas);
 for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.NEAREST],[gl.TEXTURE_MAG_FILTER,gl.NEAREST],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
-function draw(buf,alpha,mode,drift){if(!buf||!buf.n)return;gl.uniform1f(uO,mode||0);gl.uniform1f(uD,drift||0);gl.uniform1f(uA,alpha);gl.bindBuffer(gl.ARRAY_BUFFER,buf.b);
-  gl.vertexAttribPointer(aP,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(aT,2,gl.FLOAT,false,24,12);gl.vertexAttribPointer(aL,1,gl.FLOAT,false,24,20);gl.drawArrays(gl.TRIANGLES,0,buf.n)}
+function draw(buf,alpha,mode,drift,primitive){if(!buf||!buf.n)return;gl.uniform1f(uO,mode||0);gl.uniform1f(uD,drift||0);gl.uniform1f(uA,alpha);gl.bindBuffer(gl.ARRAY_BUFFER,buf.b);
+  gl.vertexAttribPointer(aP,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(aT,2,gl.FLOAT,false,24,12);gl.vertexAttribPointer(aL,1,gl.FLOAT,false,24,20);gl.drawArrays(primitive||gl.TRIANGLES,0,buf.n)}
 
 /* ================= sound ================= */
 let AC,noise,soundOn=true;
@@ -439,7 +439,6 @@ function destroy(){const h=aim();if(!h)return;const c=h.c,k=key(...c),p=built.ge
   /* flowers and torches found in the world are free to pick */
   if(!isGround(...c)&&!nature.has(k)){const n=flora.get(k)||(torches.has(k)?'Torch':'');if(!n)return;flora.delete(k);torches.delete(k);picked.add(k);SFX.remove(byName[n]);burst(c,byName[n].t);changed(c);return}
   if(c[1]===BOTTOM){SFX.no();note('That is bedrock');return}
-  if(dug.size>=LIMIT){SFX.no();note('Digging limit reached: '+LIMIT+' blocks');return}
   const t=nature.has(k)?nature.get(k):ore.has(k)?ore.get(k):c[1]<heights[c[0]][c[2]]-4?STONE:DIRT;
   dug.add(k);nature.delete(k);SFX.dig();burst(c,t);count();changed(c);if(netHost||netReady)netSend({type:'break',k,c,dig:true})
 }
@@ -479,7 +478,7 @@ function paint(){
 function clearInput(){for(const k in keys)keys[k]=false;touchUp=touchDown=false;joy.x=joy.y=0;joy.id=null;drag=null}
 function openInv(v){invOpen=v;$('inv').style.display=v?'flex':'none';if(v){clearInput();if(document.pointerLockElement)document.exitPointerLock()}document.activeElement.blur()}
 let noteT;function note(t){const e=$('note');e.textContent=t;e.style.display='block';clearTimeout(noteT);noteT=setTimeout(()=>e.style.display='none',2500)}
-function count(){$('dug').textContent='Dug '+dug.size+'/'+LIMIT}
+function count(){$('dug').textContent='Dug '+dug.size}
 
 /* ================= settings and controls ================= */
 const GFX=[['Low',48,800],['Medium',72,1152],['High',104,1600]];
@@ -645,14 +644,12 @@ function render(){
   gl.uniform1f(uV,260);draw(clouds,1,3,(clock*.8)%80-40);gl.uniform1f(uV,view);
   gl.enable(gl.BLEND);gl.depthMask(false);draw(water,.86,1);draw(placedWater,.7,1);draw(glass,1);for(const c of seen)draw(c.g,1);
   const hit=playing&&!invOpen?aim():null;
-  const c=playing&&!invOpen&&target();
-  if(c){const a=[];addPiece(a,a,...c,piece());upload(ghost,a,true);draw(ghost,.32)}
-  /* Minecraft-style selected-block outline: twelve thin edge bars around the aimed voxel. */
-  if(hit){const [x,y,z]=hit.c,edge=.018,lo=-.012,hi=1.012,a=[];
-    for(const yy of [lo,hi])for(const zz of [lo,hi])addBox(a,x,y,z,B(lo,yy,zz,hi,yy+edge,zz+edge),byName['White concrete'].t);
-    for(const yy of [lo,hi])for(const xx of [lo,hi])addBox(a,x,y,z,B(xx,yy,lo,xx+edge,yy+edge,hi),byName['White concrete'].t);
-    for(const xx of [lo,hi])for(const zz of [lo,hi])addBox(a,x,y,z,B(xx,lo,zz,xx+edge,hi,zz+edge),byName['White concrete'].t);
-    upload(ghost,a,true);draw(ghost,1)}
+  /* Wireframe selection: twelve simple GL line segments, with no filled or 3D bars. */
+  if(hit){const [x,y,z]=hit.c,lo=-.002,hi=1.002,a=[];
+    const v=[[lo,lo,lo],[hi,lo,lo],[hi,hi,lo],[lo,hi,lo],[lo,lo,hi],[hi,lo,hi],[hi,hi,hi],[lo,hi,hi]];
+    const edges=[[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
+    for(const [i,j] of edges)for(const n of [i,j])a.push(x+v[n][0],y+v[n][1],z+v[n][2],0,0,1);
+    upload(ghost,a,true);draw(ghost,1,0,0,gl.LINES)}
   if(netRemote&&Number.isFinite(netRemote.x)){const a=[];addBox(a,netRemote.x-.28,netRemote.y-.15,netRemote.z-.28,B(0,0,0,.56,1.65,.56),byName['Blue concrete'].t);upload(solid,a,true);draw(solid,1)}
   gl.depthMask(true);gl.disable(gl.BLEND)}
 paint();count();resize();rebuild();
